@@ -1,0 +1,400 @@
+// Lõi bộ gõ: ghép phím Telex/VNI thành chữ Việt, đặt dấu, kiểm tra âm tiết.
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace HaKey
+{
+    public enum InputMethod { Telex = 0, VNI = 1 }
+
+    public class Letter
+    {
+        public char Base;     // chữ gốc viết thường: a..z
+        public bool Upper;
+        public int Mark;      // 0 không, 1 mũ (â ê ô), 2 trăng (ă), 3 móc (ơ ư), 4 gạch (đ)
+        public bool FromW;    // chữ ư sinh ra từ phím w đứng riêng
+        public Letter(char b, bool upper, int mark) { Base = b; Upper = upper; Mark = mark; }
+    }
+
+    public static class Viet
+    {
+        // Thứ tự dấu: 0 không, 1 sắc, 2 huyền, 3 hỏi, 4 ngã, 5 nặng
+        static readonly string[] Forms = {
+            "aáàảãạ", "ăắằẳẵặ", "âấầẩẫậ", "eéèẻẽẹ", "êếềểễệ", "iíìỉĩị",
+            "oóòỏõọ", "ôốồổỗộ", "ơớờởỡợ", "uúùủũụ", "ưứừửữự", "yýỳỷỹỵ" };
+        static readonly char[] FormBase = { 'a', 'a', 'a', 'e', 'e', 'i', 'o', 'o', 'o', 'u', 'u', 'y' };
+        static readonly int[] FormMark = { 0, 2, 1, 0, 1, 0, 0, 1, 3, 0, 3, 0 };
+        static readonly Dictionary<char, int> FormOf = new Dictionary<char, int>();
+
+        static readonly string[] Initials = { "", "b", "c", "ch", "d", "đ", "g", "gh", "gi", "h", "k", "kh", "l", "m", "n",
+            "ng", "ngh", "nh", "p", "ph", "qu", "r", "s", "t", "th", "tr", "v", "x" };
+        static readonly string[] Finals = { "c", "ch", "m", "n", "ng", "nh", "p", "t" };
+        // Vần không có phụ âm cuối
+        static readonly string[] OpenNuclei = { "a", "e", "ê", "i", "o", "ô", "ơ", "u", "ư", "y",
+            "ai", "ao", "au", "âu", "ay", "ây", "eo", "êu", "ia", "iu", "oi", "ôi", "ơi", "ui", "ưi", "ưu",
+            "ua", "ưa", "uơ", "oa", "oe", "uê", "uy", "iêu", "yêu", "oai", "oay", "oao", "oeo", "uây",
+            "uôi", "ươi", "ươu", "uya", "uyu" };
+        // Vần có phụ âm cuối
+        static readonly string[] ClosedNuclei = { "a", "ă", "â", "e", "ê", "i", "o", "ô", "ơ", "u", "ư",
+            "oa", "oă", "oe", "uâ", "uê", "uy", "iê", "yê", "uô", "ươ", "uyê", "oo" };
+
+        static readonly HashSet<string> InitialSet = new HashSet<string>(Initials);
+        static readonly HashSet<string> FinalSet = new HashSet<string>(Finals);
+        static readonly HashSet<string> OpenSet = new HashSet<string>(OpenNuclei);
+        static readonly HashSet<string> ClosedSet = new HashSet<string>(ClosedNuclei);
+        static readonly HashSet<string> ClosedBase = new HashSet<string>();
+        static readonly List<string> AllBase = new List<string>();
+
+        static Viet()
+        {
+            for (int i = 0; i < Forms.Length; i++)
+                for (int t = 0; t < 6; t++) FormOf[Forms[i][t]] = i * 8 + t;
+            foreach (string n in OpenNuclei) { string b = BaseOf(n); if (!AllBase.Contains(b)) AllBase.Add(b); }
+            foreach (string n in ClosedNuclei) { string b = BaseOf(n); ClosedBase.Add(b); if (!AllBase.Contains(b)) AllBase.Add(b); }
+        }
+
+        public static bool IsVowelBase(char b) { return "aeiouy".IndexOf(b) >= 0; }
+
+        public static bool IsVowelChar(char c)
+        {
+            return FormOf.ContainsKey(char.ToLowerInvariant(c));
+        }
+
+        public static char Compose(char b, int mark, int tone)
+        {
+            if (b == 'd') return mark == 4 ? 'đ' : 'd';
+            for (int i = 0; i < Forms.Length; i++)
+                if (FormBase[i] == b && FormMark[i] == mark) return Forms[i][tone];
+            for (int i = 0; i < Forms.Length; i++)
+                if (FormBase[i] == b && FormMark[i] == 0) return Forms[i][tone];
+            return b;
+        }
+
+        /// Tách một ký tự thành chữ gốc + dấu phụ + dấu thanh.
+        public static bool Decompose(char ch, out char b, out int mark, out int tone, out bool upper)
+        {
+            upper = char.IsUpper(ch);
+            char c = char.ToLowerInvariant(ch);
+            int v;
+            if (FormOf.TryGetValue(c, out v)) { int f = v / 8; b = FormBase[f]; mark = FormMark[f]; tone = v % 8; return true; }
+            tone = 0;
+            if (c == 'đ') { b = 'd'; mark = 4; return true; }
+            b = c; mark = 0;
+            return c >= 'a' && c <= 'z';
+        }
+
+        /// Bỏ dấu thanh, giữ dấu phụ (ế -> ê).
+        public static char StripTone(char ch)
+        {
+            char b; int m, t; bool up;
+            if (!Decompose(ch, out b, out m, out t, out up)) return ch;
+            char r = Compose(b, m, 0);
+            return up ? char.ToUpper(r) : r;
+        }
+
+        /// Bỏ hết dấu (ế -> e, đ -> d).
+        public static char StripAll(char ch)
+        {
+            char b; int m, t; bool up;
+            if (!Decompose(ch, out b, out m, out t, out up)) return ch;
+            if (b < 'a' || b > 'z') return ch;
+            return up ? char.ToUpper(b) : b;
+        }
+
+        public static int ToneOf(char ch)
+        {
+            char b; int m, t; bool up;
+            Decompose(ch, out b, out m, out t, out up);
+            return t;
+        }
+
+        static string BaseOf(string s)
+        {
+            var sb = new StringBuilder(s.Length);
+            foreach (char c in s)
+            {
+                int v;
+                if (FormOf.TryGetValue(c, out v)) sb.Append(FormBase[v / 8]);
+                else if (c == 'đ') sb.Append('d');
+                else sb.Append(c);
+            }
+            return sb.ToString();
+        }
+
+        static bool Parse(string w, out string cons, out string vow, out string fin)
+        {
+            int i = 0;
+            if (w.StartsWith("qu", StringComparison.Ordinal)) i = 2;
+            else if (w.StartsWith("gi", StringComparison.Ordinal) && w.Length > 2 && IsVowelChar(w[2])) i = 2;
+            else while (i < w.Length && !IsVowelChar(w[i])) i++;
+            int j = i;
+            while (j < w.Length && IsVowelChar(w[j])) j++;
+            cons = w.Substring(0, i);
+            vow = w.Substring(i, j - i);
+            fin = w.Substring(j);
+            foreach (char c in fin) if (IsVowelChar(c)) return false;
+            foreach (char c in w) if (!IsVowelChar(c) && c != 'đ' && (c < 'a' || c > 'z')) return false;
+            return true;
+        }
+
+        /// Chuỗi (chưa có dấu thanh) có thể là phần đầu của một âm tiết tiếng Việt không.
+        public static bool ValidPrefix(string skel)
+        {
+            if (skel.Length == 0) return true;
+            string cons, vow, fin;
+            if (!Parse(skel, out cons, out vow, out fin)) return false;
+            if (vow.Length == 0)
+            {
+                foreach (string ini in Initials) if (ini.StartsWith(cons, StringComparison.Ordinal)) return true;
+                return false;
+            }
+            if (!InitialSet.Contains(cons)) return false;
+            string vb = BaseOf(vow);
+            if (fin.Length == 0)
+            {
+                foreach (string n in AllBase) if (n.StartsWith(vb, StringComparison.Ordinal)) return true;
+                return false;
+            }
+            return ClosedBase.Contains(vb) && FinalSet.Contains(fin);
+        }
+
+        /// Âm tiết hoàn chỉnh, đúng chính tả tiếng Việt.
+        public static bool ValidComplete(string skel, int tone)
+        {
+            string cons, vow, fin;
+            if (!Parse(skel, out cons, out vow, out fin)) return false;
+            if (vow.Length == 0 || !InitialSet.Contains(cons)) return false;
+            if (fin.Length == 0) return OpenSet.Contains(vow);
+            if (!FinalSet.Contains(fin) || !ClosedSet.Contains(vow)) return false;
+            if (fin == "c" || fin == "ch" || fin == "p" || fin == "t") return tone == 1 || tone == 5;
+            return true;
+        }
+    }
+
+    /// Một từ đang gõ dở.
+    public class Composer
+    {
+        public readonly List<Letter> L = new List<Letter>();
+        public int Tone;
+        public readonly StringBuilder Raw = new StringBuilder();
+        public bool RawMode;      // đã chuyển sang giữ nguyên phím (tiếng Anh)
+        public bool Transformed;  // có phím nào đã biến thành dấu
+        string literal = "";      // phím đã bị gõ đúp để huỷ, từ đó coi là chữ thường
+        public readonly InputMethod Method;
+        public readonly bool Modern, AutoEnglish;
+
+        public Composer(InputMethod method, bool modern, bool autoEnglish)
+        {
+            Method = method; Modern = modern; AutoEnglish = autoEnglish;
+        }
+
+        public Composer NewEmpty() { return new Composer(Method, Modern, AutoEnglish); }
+        public bool IsEmpty { get { return Raw.Length == 0; } }
+        public string RawText { get { return Raw.ToString(); } }
+        public string Display { get { return RawMode ? Raw.ToString() : Render(); } }
+
+        public void Feed(char key)
+        {
+            Raw.Append(key);
+            char c = char.ToLowerInvariant(key);
+            bool up = c != key;
+            int r = Process(c, up);
+            if (r == 0 || r == 2) L.Add(new Letter(c, up, 0));
+            if (r != 0) Transformed = true;
+            if (AutoEnglish && !RawMode && !Viet.ValidPrefix(Skeleton())) RawMode = true;
+        }
+
+        public void FeedAll(string keys) { foreach (char k in keys) Feed(k); }
+
+        /// Nạp lại từ chữ đã hiện trên màn hình (dùng khi xoá lùi).
+        public void LoadText(string text, bool rawMode)
+        {
+            L.Clear(); Raw.Length = 0; Raw.Append(text); Tone = 0; RawMode = rawMode; Transformed = false; literal = "";
+            foreach (char ch in text)
+            {
+                char b; int m, t; bool up;
+                Viet.Decompose(ch, out b, out m, out t, out up);
+                L.Add(new Letter(b, up, m));
+                if (t != 0) Tone = t;
+            }
+        }
+
+        bool HasVowel()
+        {
+            foreach (Letter x in L) if (Viet.IsVowelBase(x.Base)) return true;
+            return false;
+        }
+
+        /// Cụm nguyên âm cuối [s, e), bỏ u của "qu" và i của "gi".
+        void Cluster(out int s, out int e)
+        {
+            e = -1; s = -1;
+            for (int i = L.Count - 1; i >= 0; i--) if (Viet.IsVowelBase(L[i].Base)) { e = i + 1; break; }
+            if (e < 0) return;
+            s = e - 1;
+            while (s - 1 >= 0 && Viet.IsVowelBase(L[s - 1].Base)) s--;
+            if (s == 1 && e - s > 1)
+            {
+                char p = L[0].Base;
+                if ((p == 'q' && L[1].Base == 'u') || (p == 'g' && L[1].Base == 'i')) s++;
+            }
+        }
+
+        int Toggle(Letter x, int mark)
+        {
+            if (x.Mark == mark)
+            {
+                if (x.FromW && mark == 3) { L.Remove(x); return 2; }
+                x.Mark = 0; return 2;
+            }
+            x.Mark = mark; return 1;
+        }
+
+        int SetTone(char key, int t)
+        {
+            if (literal.IndexOf(key) >= 0 || !HasVowel()) return 0;
+            if (Tone == t) { Tone = 0; literal += key; return 2; }
+            Tone = t; return 1;
+        }
+
+        int Circumflex(char only)
+        {
+            int s, e; Cluster(out s, out e);
+            if (s < 0) return 0;
+            for (int i = e - 1; i >= s; i--)
+            {
+                char b = L[i].Base;
+                if ((only == '\0' && (b == 'a' || b == 'e' || b == 'o')) || b == only)
+                    return Toggle(L[i], 1);
+            }
+            return 0;
+        }
+
+        int Horn(bool allowBreve, bool allowHorn)
+        {
+            int s, e; Cluster(out s, out e);
+            if (s < 0) return 0;
+            if (allowHorn)
+            {
+                for (int i = s; i < e - 1; i++)
+                    if (L[i].Base == 'u' && L[i + 1].Base == 'o')
+                    {
+                        if (L[i].Mark == 3 && L[i + 1].Mark == 3) { L[i].Mark = 0; L[i + 1].Mark = 0; return 2; }
+                        L[i].Mark = 3; L[i + 1].Mark = 3; return 1;
+                    }
+                for (int i = s; i < e - 1; i++)
+                    if (L[i].Base == 'u' && L[i + 1].Base == 'a') return Toggle(L[i], 3);
+            }
+            if (allowBreve)
+                for (int i = s; i < e; i++) if (L[i].Base == 'a') return Toggle(L[i], 2);
+            if (allowHorn)
+            {
+                for (int i = s; i < e; i++) if (L[i].Base == 'o') return Toggle(L[i], 3);
+                for (int i = s; i < e; i++) if (L[i].Base == 'u') return Toggle(L[i], 3);
+            }
+            return 0;
+        }
+
+        // 0: chữ thường, 1: đã thành dấu, 2: huỷ dấu (chữ được thêm như chữ thường)
+        int Process(char c, bool up)
+        {
+            if (Method == InputMethod.Telex)
+            {
+                int t = "_sfrxj".IndexOf(c);
+                if (t > 0) return SetTone(c, t);
+                if (c == 'z')
+                {
+                    if (literal.IndexOf('z') < 0 && Tone != 0) { Tone = 0; return 1; }
+                    return 0;
+                }
+                if ((c == 'a' || c == 'e' || c == 'o') && literal.IndexOf(c) < 0)
+                {
+                    int r = Circumflex(c);
+                    if (r == 2) literal += c;
+                    return r;
+                }
+                if (c == 'w' && literal.IndexOf('w') < 0)
+                {
+                    int r = Horn(true, true);
+                    if (r == 2) { literal += 'w'; return 2; }
+                    if (r == 1) return 1;
+                    if (!HasVowel()) { var u = new Letter('u', up, 3); u.FromW = true; L.Add(u); return 1; }
+                    return 0;
+                }
+                if (c == 'd' && literal.IndexOf('d') < 0 && L.Count > 0)
+                {
+                    Letter last = L[L.Count - 1];
+                    if (last.Base == 'd')
+                    {
+                        if (last.Mark == 0) { last.Mark = 4; return 1; }
+                        last.Mark = 0; literal += 'd'; return 2;
+                    }
+                }
+                return 0;
+            }
+            else
+            {
+                if (c >= '1' && c <= '5') return SetTone(c, c - '0');
+                if (literal.IndexOf(c) >= 0) return 0;
+                int r = 0;
+                if (c == '0') { if (Tone != 0) { Tone = 0; return 1; } return 0; }
+                if (c == '6') r = Circumflex('\0');
+                else if (c == '7') r = Horn(false, true);
+                else if (c == '8') r = Horn(true, false);
+                else if (c == '9')
+                {
+                    foreach (Letter x in L)
+                        if (x.Base == 'd') { if (x.Mark == 4) { x.Mark = 0; r = 2; } else { x.Mark = 4; r = 1; } break; }
+                }
+                if (r == 2) literal += c;
+                return r;
+            }
+        }
+
+        int ToneIndex()
+        {
+            int s, e; Cluster(out s, out e);
+            if (s < 0) return -1;
+            for (int i = s; i < e; i++) if (L[i].Base == 'o' && L[i].Mark == 3) return i;
+            for (int i = s; i < e; i++) if (L[i].Mark >= 1 && L[i].Mark <= 3) return i;
+            int n = e - s;
+            if (n == 1) return s;
+            if (n >= 3) return s + 1;
+            if (e < L.Count) return s + 1;
+            string pair = new string(new[] { L[s].Base, L[s + 1].Base });
+            if (Modern && (pair == "oa" || pair == "oe" || pair == "uy")) return s + 1;
+            return s;
+        }
+
+        public string Render()
+        {
+            int ti = Tone != 0 ? ToneIndex() : -1;
+            var sb = new StringBuilder(L.Count);
+            for (int i = 0; i < L.Count; i++)
+            {
+                Letter x = L[i];
+                char ch;
+                if (Viet.IsVowelBase(x.Base)) ch = Viet.Compose(x.Base, x.Mark, i == ti ? Tone : 0);
+                else if (x.Base == 'd' && x.Mark == 4) ch = 'đ';
+                else ch = x.Base;
+                sb.Append(x.Upper ? char.ToUpper(ch) : ch);
+            }
+            return sb.ToString();
+        }
+
+        /// Chữ thường, có dấu phụ, không dấu thanh — để kiểm tra chính tả.
+        public string Skeleton()
+        {
+            var sb = new StringBuilder(L.Count);
+            foreach (Letter x in L)
+            {
+                if (Viet.IsVowelBase(x.Base)) sb.Append(Viet.Compose(x.Base, x.Mark, 0));
+                else if (x.Base == 'd' && x.Mark == 4) sb.Append('đ');
+                else sb.Append(x.Base);
+            }
+            return sb.ToString();
+        }
+
+        public bool IsValidVietnamese() { return Viet.ValidComplete(Skeleton(), Tone); }
+    }
+}

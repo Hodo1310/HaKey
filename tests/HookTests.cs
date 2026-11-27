@@ -1,0 +1,87 @@
+// Giả lập bàn phím + màn hình để kiểm thử đường đi của phím (xoá lùi, bảng mã, dấu cách).
+using System;
+using System.Text;
+using HaKey;
+
+static class HookTests
+{
+    static StringBuilder screen = new StringBuilder();
+    static bool shift;
+    static int pass, fail;
+
+    static char VkChar(int vk)
+    {
+        if (vk == 0x20) return ' ';
+        if (vk == 0x0D) return '\n';
+        if (vk == 0xBE) return '.';
+        if (vk == 0xBC) return ',';
+        if (vk >= 'A' && vk <= 'Z') return shift ? (char)vk : char.ToLowerInvariant((char)vk);
+        return (char)vk;
+    }
+
+    static void Press(Typer t, int vk)
+    {
+        bool handled = t.TestKeyDown(vk);
+        if (!handled)
+        {
+            if (vk == 8) { if (screen.Length > 0) screen.Length--; }
+            else screen.Append(VkChar(vk));
+        }
+    }
+
+    static string Run(string keys, InputMethod m, Charset cs)
+    {
+        Settings.Method = m; Settings.Charset = cs; Settings.Enabled = true; Settings.AutoEnglish = true; Settings.ModernTone = false;
+        var t = new Typer();
+        screen.Length = 0;
+        for (int i = 0; i < keys.Length; i++)
+        {
+            char c = keys[i];
+            if (c == '<') { Press(t, 8); continue; }          // '<' = Backspace
+            if (c == '.') { Press(t, 0xBE); continue; }
+            if (c == ',') { Press(t, 0xBC); continue; }
+            shift = char.IsUpper(c);
+            int vk = c == ' ' ? 0x20 : char.ToUpperInvariant(c);
+            Press(t, vk);
+            shift = false;
+        }
+        return screen.ToString();
+    }
+
+    static void Eq(string keys, string expect, InputMethod m = InputMethod.Telex, Charset cs = Charset.Unicode)
+    {
+        string got = Run(keys, m, cs);
+        string exp = Conv.Encode(expect, cs);
+        if (got == exp) pass++;
+        else { fail++; Console.WriteLine("SAI  [" + m + "/" + cs + "] " + keys + "  =>  " + got + "   (cần: " + exp + ")"); }
+    }
+
+    static int Main()
+    {
+        Console.OutputEncoding = Encoding.UTF8;
+        Typer.Down = vk => vk == 0x10 && shift;
+        Typer.Sender = (bs, text, vk) =>
+        {
+            screen.Length = Math.Max(0, screen.Length - bs);
+            screen.Append(text);
+            if (vk != 0) screen.Append(VkChar(vk));
+        };
+
+        Eq("ngayf mai cos meeting ddaays ", "ngày mai có meeting đấy ");
+        Eq("Vieejt Nam.", "Việt Nam.");
+        Eq("tieengs<<ng ", "tiếng ");
+        Eq("tieengs<<<ng ", "ting ");
+        Eq("hoaf<<<<", "");
+        Eq("mees<eeting ", "meeting ");
+        Eq("meeting<<<<<<<", "");
+        Eq("test, file, user ", "test, file, user ");
+        Eq("set max, tooi sex ddi ", "set max, tôi sẽ đi ");
+        Eq("nguowif Vieejt ", "người Việt ", InputMethod.Telex, Charset.TCVN3);
+        Eq("nguowif Vieejt ", "người Việt ", InputMethod.Telex, Charset.VNIWin);
+        Eq("nguowif Vieejt ", "người Việt ", InputMethod.Telex, Charset.UnicodeCompound);
+        Eq("tieengs<<ng ", "tiếng ", InputMethod.Telex, Charset.VNIWin);
+        Eq("Vie65t Nam d9i ho5c ", "Việt Nam đi học ", InputMethod.VNI);
+        Console.WriteLine("Giả lập phím: đạt " + pass + "/" + (pass + fail));
+        return fail == 0 ? 0 : 1;
+    }
+}

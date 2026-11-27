@@ -1,0 +1,378 @@
+// Bắt phím toàn hệ thống (low-level hook) và gửi chữ đã ghép vào ứng dụng đang gõ.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+namespace HaKey
+{
+    static class Native
+    {
+        public const int WH_KEYBOARD_LL = 13, WH_MOUSE_LL = 14;
+        public const int WM_KEYDOWN = 0x100, WM_KEYUP = 0x101, WM_SYSKEYDOWN = 0x104, WM_SYSKEYUP = 0x105;
+        public const int WM_LBUTTONDOWN = 0x201, WM_RBUTTONDOWN = 0x204, WM_MBUTTONDOWN = 0x207;
+        public const uint LLKHF_EXTENDED = 0x01, LLKHF_INJECTED = 0x10;
+        public const uint INPUT_KEYBOARD = 1;
+        public const uint KEYEVENTF_EXTENDEDKEY = 0x1, KEYEVENTF_KEYUP = 0x2, KEYEVENTF_UNICODE = 0x4;
+
+        public delegate IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam);
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct KBDLLHOOKSTRUCT { public uint vkCode, scanCode, flags, time; public IntPtr dwExtraInfo; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct MOUSEINPUT { public int dx, dy; public uint mouseData, dwFlags, time; public IntPtr dwExtraInfo; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct KEYBDINPUT { public ushort wVk, wScan; public uint dwFlags, time; public IntPtr dwExtraInfo; }
+
+        [StructLayout(LayoutKind.Explicit)]
+        public struct InputUnion { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct INPUT { public uint type; public InputUnion u; }
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern IntPtr SetWindowsHookEx(int idHook, HookProc fn, IntPtr hMod, uint threadId);
+        [DllImport("user32.dll")] public static extern bool UnhookWindowsHookEx(IntPtr hhk);
+        [DllImport("user32.dll")] public static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+        [DllImport("kernel32.dll")] public static extern IntPtr GetModuleHandle(string name);
+        [DllImport("user32.dll", SetLastError = true)] public static extern uint SendInput(uint n, INPUT[] inputs, int size);
+        [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vk);
+        [DllImport("user32.dll")] public static extern short GetKeyState(int vk);
+        [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+        [DllImport("user32.dll")] public static extern bool ReleaseCapture();
+        [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+        [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h);
+        [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+        [StructLayout(LayoutKind.Sequential)]
+        public struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
+        [DllImport("user32.dll")] public static extern int GetMessage(out MSG m, IntPtr h, uint min, uint max);
+        [DllImport("user32.dll")] public static extern bool TranslateMessage(ref MSG m);
+        [DllImport("user32.dll")] public static extern IntPtr DispatchMessage(ref MSG m);
+        [DllImport("user32.dll")] public static extern bool PostThreadMessage(uint tid, uint msg, IntPtr w, IntPtr l);
+        [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int val, int size);
+        [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h, int id, uint mods, uint vk);
+        [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
+    }
+
+    /// Xử lý phím: giữ từ đang gõ, quyết định chữ hiện ra.
+    public class Typer
+    {
+        public static readonly IntPtr Magic = new IntPtr(0x534E4755);
+        const int VK_BACK = 0x08, VK_TAB = 0x09, VK_RETURN = 0x0D, VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_MENU = 0x12,
+            VK_CAPITAL = 0x14, VK_SPACE = 0x20, VK_LWIN = 0x5B, VK_RWIN = 0x5C,
+            VK_LSHIFT = 0xA0, VK_RSHIFT = 0xA1, VK_LCONTROL = 0xA2, VK_RCONTROL = 0xA3, VK_LMENU = 0xA4, VK_RMENU = 0xA5;
+
+        Composer comp;
+        string shown = "";
+        WordLang last = WordLang.None;
+        IntPtr lastWindow = IntPtr.Zero;
+        bool caps;
+        bool ctrlHeld, shiftHeld, comboArmed, comboSpoiled;
+
+        IntPtr kbHook = IntPtr.Zero, msHook = IntPtr.Zero;
+        Native.HookProc kbProc, msProc;
+
+        public readonly List<Decision> Recent = new List<Decision>();
+        public event Action Toggled;
+        public event Action<Decision> Decided;
+
+        public bool Enabled
+        {
+            get { return Settings.Enabled; }
+            set { Settings.Enabled = value; Reset(); }
+        }
+
+        public Typer() { DoReset(); caps = (Native.GetKeyState(VK_CAPITAL) & 1) != 0; }
+
+        // Giao diện gọi Reset() từ luồng khác: chỉ đặt cờ, luồng bắt phím tự làm ở phím kế tiếp.
+        volatile bool pendingReset;
+        public void Reset() { if (hookThreadId != 0 && Native.GetCurrentThreadId() != hookThreadId) pendingReset = true; else DoReset(); }
+
+        void DoReset()
+        {
+            pendingReset = false;
+            comp = new Composer(Settings.Method, Settings.ModernTone, Settings.AutoEnglish);
+            shown = "";
+        }
+
+        public void ResetContext() { DoReset(); last = WordLang.None; }
+
+        /// Đổi Việt/Anh. Việc ghi file và vẽ lại giao diện do người nghe sự kiện Toggled làm (ở luồng giao diện).
+        public void Toggle()
+        {
+            Enabled = !Enabled;
+            if (Toggled != null) Toggled();
+        }
+
+        // ---------- Hook: chạy trên luồng riêng, ưu tiên cao, để không bị Windows bỏ qua khi giao diện bận ----------
+        volatile uint hookThreadId;
+        Thread hookThread;
+
+        public void Install()
+        {
+            WarmUp();
+            var ready = new ManualResetEvent(false);
+            hookThread = new Thread(delegate()
+            {
+                hookThreadId = Native.GetCurrentThreadId();
+                kbProc = KeyboardProc;
+                msProc = MouseProc;
+                IntPtr mod = Native.GetModuleHandle(null);
+                kbHook = Native.SetWindowsHookEx(Native.WH_KEYBOARD_LL, kbProc, mod, 0);
+                msHook = Native.SetWindowsHookEx(Native.WH_MOUSE_LL, msProc, mod, 0);
+                ready.Set();
+                Native.MSG m;
+                while (Native.GetMessage(out m, IntPtr.Zero, 0, 0) > 0)
+                {
+                    Native.TranslateMessage(ref m);
+                    Native.DispatchMessage(ref m);
+                }
+                if (kbHook != IntPtr.Zero) Native.UnhookWindowsHookEx(kbHook);
+                if (msHook != IntPtr.Zero) Native.UnhookWindowsHookEx(msHook);
+                kbHook = msHook = IntPtr.Zero;
+            });
+            hookThread.IsBackground = true;
+            hookThread.Priority = ThreadPriority.Highest;
+            hookThread.Name = "HaKey.Hook";
+            hookThread.Start();
+            ready.WaitOne(3000);
+        }
+
+        public void Uninstall()
+        {
+            if (hookThreadId != 0) Native.PostThreadMessage(hookThreadId, 0x0012 /* WM_QUIT */, IntPtr.Zero, IntPtr.Zero);
+            if (hookThread != null) hookThread.Join(1500);
+        }
+
+        /// Chạy thử toàn bộ đường xử lý một lần cho .NET biên dịch sẵn, tránh trễ ở phím đầu tiên.
+        static void WarmUp()
+        {
+            try
+            {
+                foreach (InputMethod m in new[] { InputMethod.Telex, InputMethod.VNI })
+                {
+                    var c = new Composer(m, false, true);
+                    c.FeedAll(m == InputMethod.Telex ? "nguowif" : "nguo7i2");
+                    Lang.Classify(Lang.Decide(c, WordLang.None), c);
+                    c.LoadText(c.Display, false);
+                    foreach (Charset cs in new[] { Charset.Unicode, Charset.TCVN3, Charset.VNIWin, Charset.UnicodeCompound })
+                        Conv.Encode(c.Render(), cs);
+                }
+                Marshal.SizeOf(typeof(Native.INPUT));
+                Marshal.SizeOf(typeof(Native.KBDLLHOOKSTRUCT));
+            }
+            catch { }
+        }
+
+        IntPtr MouseProc(int nCode, IntPtr wParam, IntPtr lParam)
+        {
+            if (nCode >= 0)
+            {
+                int m = wParam.ToInt32();
+                if (m == Native.WM_LBUTTONDOWN || m == Native.WM_RBUTTONDOWN || m == Native.WM_MBUTTONDOWN) ResetContext();
+            }
+            return Native.CallNextHookEx(msHook, nCode, wParam, lParam);
+        }
+
+        IntPtr KeyboardProc(int nCode, IntPtr wParam, IntPtr lParam)
+        {
+            if (nCode >= 0)
+            {
+                if (pendingReset) DoReset();
+                var k = (Native.KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(Native.KBDLLHOOKSTRUCT));
+                if (k.dwExtraInfo != Magic)
+                {
+                    int msg = wParam.ToInt32();
+                    bool handled = false;
+                    try
+                    {
+                        if (msg == Native.WM_KEYDOWN || msg == Native.WM_SYSKEYDOWN) handled = OnKeyDown((int)k.vkCode, k.scanCode, k.flags);
+                        else if (msg == Native.WM_KEYUP || msg == Native.WM_SYSKEYUP) handled = OnKeyUp((int)k.vkCode);
+                    }
+                    catch { Reset(); }
+                    if (handled) return new IntPtr(1);
+                }
+            }
+            return Native.CallNextHookEx(kbHook, nCode, wParam, lParam);
+        }
+
+        static bool RealDown(int vk) { return (Native.GetAsyncKeyState(vk) & 0x8000) != 0; }
+        // Thay được khi kiểm thử (giả lập bàn phím, không gửi phím thật)
+        public static Func<int, bool> Down = RealDown;
+        public static Action<int, string, int> Sender;
+        public bool TestKeyDown(int vk) { return OnKeyDown(vk, 0, 0); }
+        static bool IsCtrl(int vk) { return vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL; }
+        static bool IsShift(int vk) { return vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT; }
+        static bool IsAlt(int vk) { return vk == VK_MENU || vk == VK_LMENU || vk == VK_RMENU; }
+
+        bool OnKeyUp(int vk)
+        {
+            if (IsCtrl(vk) || IsShift(vk))
+            {
+                if (comboArmed && !comboSpoiled && !Settings.HotkeyAltZ) Toggle();
+                comboArmed = false;
+                if (IsCtrl(vk)) ctrlHeld = false; else shiftHeld = false;
+                if (!ctrlHeld && !shiftHeld) comboSpoiled = false;
+            }
+            return false;
+        }
+
+        bool OnKeyDown(int vk, uint scan, uint flags)
+        {
+            if (IsCtrl(vk) || IsShift(vk))
+            {
+                if (!ctrlHeld && !shiftHeld) comboSpoiled = false;
+                if (IsCtrl(vk)) ctrlHeld = true; else shiftHeld = true;
+                if (ctrlHeld && shiftHeld) comboArmed = true;
+                return false;
+            }
+            comboSpoiled = true;
+            if (IsAlt(vk) || vk == VK_LWIN || vk == VK_RWIN) return false;
+            if (vk == VK_CAPITAL) { caps = !caps; return false; }
+
+            bool ctrl = Down(VK_CONTROL), alt = Down(VK_MENU), win = Down(VK_LWIN) || Down(VK_RWIN);
+            if (Settings.HotkeyAltZ && alt && !ctrl && vk == 'Z') { Toggle(); return true; }
+            if (ctrl || alt || win) { ResetContext(); return false; }
+
+            IntPtr fg = Sender != null ? IntPtr.Zero : Native.GetForegroundWindow();
+            if (fg != lastWindow) { ResetContext(); lastWindow = fg; }
+            if (!Enabled) return false;
+
+            bool shift = Down(VK_SHIFT);
+            if (vk == VK_BACK) return OnBackspace();
+
+            char ch = '\0';
+            if (vk >= 'A' && vk <= 'Z')
+            {
+                ch = (char)('a' + vk - 'A');
+                if (shift ^ caps) ch = char.ToUpperInvariant(ch);
+            }
+            else if (vk >= '0' && vk <= '9' && !shift) ch = (char)vk;
+
+            if (ch != '\0') return OnWordChar(ch);
+
+            bool boundary = vk == VK_SPACE || vk == VK_RETURN || vk == VK_TAB ||
+                            (vk >= 0xBA && vk <= 0xC0) || (vk >= 0xDB && vk <= 0xDF) || vk == 0xE2 ||
+                            (vk >= '0' && vk <= '9') || (vk >= 0x60 && vk <= 0x6F);
+            if (boundary) return OnBoundary(vk, scan, flags);
+            ResetContext();
+            return false;
+        }
+
+        bool OnWordChar(char ch)
+        {
+            string before = shown;
+            comp.Feed(ch);
+            string after = comp.Display;
+            return Apply(before, after, ch);
+        }
+
+        bool Apply(string before, string after, char typed)
+        {
+            string eb = Conv.Encode(before, Settings.Charset), ea = Conv.Encode(after, Settings.Charset);
+            int p = 0;
+            while (p < eb.Length && p < ea.Length && eb[p] == ea[p]) p++;
+            int bs = eb.Length - p;
+            string add = ea.Substring(p);
+            shown = after;
+            if (bs == 0 && add.Length == 1 && add[0] == typed) return false;   // để phím gốc đi qua
+            Send(bs, add, 0, 0, 0);
+            return true;
+        }
+
+        bool OnBackspace()
+        {
+            if (comp.IsEmpty || shown.Length == 0) { Reset(); return false; }
+            string before = shown;
+            string target = before.Substring(0, before.Length - 1);
+            if (target.Length == 0) { Reset(); return SendBackspaces(before); }
+            comp = Rebuild(target);
+            shown = target;
+            int bs = Conv.Encode(before, Settings.Charset).Length - Conv.Encode(target, Settings.Charset).Length;
+            if (bs == 1) return false;
+            Send(bs, "", 0, 0, 0);
+            return true;
+        }
+
+        bool SendBackspaces(string removed)
+        {
+            int n = Conv.Encode(removed, Settings.Charset).Length;
+            if (n == 1) return false;
+            Send(n, "", 0, 0, 0);
+            return true;
+        }
+
+        Composer Rebuild(string target)
+        {
+            string raw = comp.RawText;
+            for (int k = raw.Length - 1; k >= 0; k--)
+            {
+                Composer c = comp.NewEmpty();
+                c.FeedAll(raw.Substring(0, k));
+                if (c.Display == target) return c;
+            }
+            Composer t = comp.NewEmpty();
+            t.LoadText(target, comp.RawMode);
+            return t;
+        }
+
+        bool OnBoundary(int vk, uint scan, uint flags)
+        {
+            if (comp.IsEmpty) { if (vk == VK_RETURN) last = WordLang.None; return false; }
+            Decision d = Lang.Decide(comp, last);
+            WordLang w = Lang.Classify(d, comp);
+            if (w != WordLang.None) last = w;
+            if (vk == VK_RETURN) last = WordLang.None;
+            string before = shown;
+            Reset();
+            if (d.Ambiguous)
+            {
+                if (Decided != null) Decided(d);   // người nghe (luồng giao diện) tự thêm vào Recent
+            }
+            if (d.Text == before) return false;
+            string eb = Conv.Encode(before, Settings.Charset), ea = Conv.Encode(d.Text, Settings.Charset);
+            int p = 0;
+            while (p < eb.Length && p < ea.Length && eb[p] == ea[p]) p++;
+            Send(eb.Length - p, ea.Substring(p), vk, scan, flags);
+            return true;
+        }
+
+        // ---------- Gửi phím ----------
+        static Native.INPUT Key(ushort vk, ushort scan, uint flags)
+        {
+            var i = new Native.INPUT();
+            i.type = Native.INPUT_KEYBOARD;
+            i.u.ki.wVk = vk; i.u.ki.wScan = scan; i.u.ki.dwFlags = flags; i.u.ki.dwExtraInfo = Magic;
+            return i;
+        }
+
+        static void Send(int backspaces, string text, int vk, uint scan, uint flags)
+        {
+            if (Sender != null) { Sender(backspaces, text, vk); return; }
+            var list = new List<Native.INPUT>();
+            for (int i = 0; i < backspaces; i++)
+            {
+                list.Add(Key(VK_BACK, 0x0E, 0));
+                list.Add(Key(VK_BACK, 0x0E, Native.KEYEVENTF_KEYUP));
+            }
+            foreach (char c in text)
+            {
+                list.Add(Key(0, c, Native.KEYEVENTF_UNICODE));
+                list.Add(Key(0, c, Native.KEYEVENTF_UNICODE | Native.KEYEVENTF_KEYUP));
+            }
+            if (vk != 0)
+            {
+                uint ext = (flags & Native.LLKHF_EXTENDED) != 0 ? Native.KEYEVENTF_EXTENDEDKEY : 0;
+                list.Add(Key((ushort)vk, (ushort)scan, ext));
+                list.Add(Key((ushort)vk, (ushort)scan, ext | Native.KEYEVENTF_KEYUP));
+            }
+            if (list.Count == 0) return;
+            Native.INPUT[] arr = list.ToArray();
+            Native.SendInput((uint)arr.Length, arr, Marshal.SizeOf(typeof(Native.INPUT)));
+        }
+    }
+}

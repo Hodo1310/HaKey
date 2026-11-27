@@ -1,0 +1,4 @@
+# Sinh ra khi chạy build.cmd
+build/
+*.exe
+*.pdb
