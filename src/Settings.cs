@@ -30,11 +30,14 @@ namespace HaKey
         public static bool AutoUpdate = true;
         /// Tên tiến trình (viết thường) → true: gõ tiếng Việt, false: tiếng Anh. Thay cả bảng khi sửa (an toàn với luồng bắt phím).
         public static volatile Dictionary<string, bool> AppModes = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        /// Phần mềm đặt kiểu Game: mặc định tiếng Anh, Enter mở khung chat thì gõ tiếng Việt, Enter gửi hoặc Esc thì về tiếng Anh.
+        public static volatile HashSet<string> GameApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         /// Gõ tắt: cụm gõ (viết thường) → cụm thay.
         public static volatile Dictionary<string, string> Macros = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         public static readonly string DefaultAppModes =
-            "# Mỗi dòng: tên phần mềm = Anh hoặc Việt. Tên phần mềm là tên file chạy, không cần .exe\n" +
+            "# Mỗi dòng: tên phần mềm = Anh, Việt hoặc Game. Tên phần mềm là tên file chạy, không cần .exe\n" +
+            "# Game: gõ tiếng Anh, bấm Enter mở chat thì gõ tiếng Việt, Enter gửi hoặc Esc thì về tiếng Anh\n" +
             "acad = Anh\ncmd = Anh\npowershell = Anh\npwsh = Anh\nwindowsterminal = Anh";
         public static readonly string DefaultMacros =
             "# Mỗi dòng: cụm gõ tắt = cụm thay. Gõ cụm bên trái rồi bấm cách hoặc dấu câu.\n" +
@@ -73,13 +76,17 @@ namespace HaKey
         {
             AppsText = text.Replace("\r", "");
             var d = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            var g = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var kv in ParsePairs(text))
             {
                 string name = kv.Key.ToLowerInvariant();
                 if (name.EndsWith(".exe")) name = name.Substring(0, name.Length - 4);
                 string v = kv.Value.ToLowerInvariant();
-                d[name] = !(v.StartsWith("a") || v.StartsWith("e"));   // "Anh"/"English" là tiếng Anh, còn lại là Việt
+                bool game = v.StartsWith("g");
+                if (game) g.Add(name); else g.Remove(name);
+                d[name] = !(game || v.StartsWith("a") || v.StartsWith("e"));   // "Anh"/"English"/"Game" là tiếng Anh, còn lại là Việt
             }
+            GameApps = g;
             AppModes = d;
         }
 
@@ -92,23 +99,37 @@ namespace HaKey
         }
 
         /// Ghi nhớ chế độ của một phần mềm (khi người dùng đổi Việt/Anh bằng phím tắt trong phần mềm đó).
-        public static void RememberApp(string app, bool vi) { SetAppMode(app, vi); }
-
-        /// Đặt chế độ cho một phần mềm (vi = null: bỏ khỏi danh sách) rồi ghi file.
-        public static void SetAppMode(string app, bool? vi)
+        public static void RememberApp(string app, bool vi)
         {
-            SetAppsText(WithAppLine(AppsText, app, vi));
+            if (GameApps.Contains(app)) return;   // phần mềm kiểu Game tự đổi theo khung chat, không ghi đè
+            SetAppMode(app, vi ? ModeVi : ModeEn);
+        }
+
+        public const string ModeEn = "Anh", ModeVi = "Việt", ModeGame = "Game";
+
+        /// Kiểu đặt hiện tại của một phần mềm: "Anh", "Việt", "Game" hoặc "" nếu chưa đặt.
+        public static string AppModeName(string app)
+        {
+            bool vi;
+            if (!AppModes.TryGetValue(app, out vi)) return "";
+            return GameApps.Contains(app) ? ModeGame : vi ? ModeVi : ModeEn;
+        }
+
+        /// Đặt kiểu cho một phần mềm (mode = null: bỏ khỏi danh sách) rồi ghi file.
+        public static void SetAppMode(string app, string mode)
+        {
+            SetAppsText(WithAppLine(AppsText, app, mode));
             SaveApps();
         }
 
         /// Sửa dòng của một phần mềm trong danh sách dạng văn bản, giữ nguyên các dòng khác và ghi chú.
-        /// vi = null thì xoá dòng đó. Tên so không phân biệt hoa thường, có hay không .exe đều được.
-        public static string WithAppLine(string text, string app, bool? vi)
+        /// mode = null thì xoá dòng đó. Tên so không phân biệt hoa thường, có hay không .exe đều được.
+        public static string WithAppLine(string text, string app, string mode)
         {
             app = app.Trim().ToLowerInvariant();
             if (app.EndsWith(".exe")) app = app.Substring(0, app.Length - 4);
             var lines = new List<string>(text.Replace("\r", "").Split('\n'));
-            string val = vi == null ? null : app + " = " + (vi.Value ? "Việt" : "Anh");
+            string val = mode == null ? null : app + " = " + mode;
             bool found = false;
             for (int i = lines.Count - 1; i >= 0; i--)
             {

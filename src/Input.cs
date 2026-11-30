@@ -66,7 +66,7 @@ namespace HaKey
     public class Typer
     {
         public static readonly IntPtr Magic = new IntPtr(0x534E4755);
-        const int VK_BACK = 0x08, VK_TAB = 0x09, VK_RETURN = 0x0D, VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_MENU = 0x12,
+        const int VK_ESCAPE = 0x1B, VK_BACK = 0x08, VK_TAB = 0x09, VK_RETURN = 0x0D, VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_MENU = 0x12,
             VK_CAPITAL = 0x14, VK_SPACE = 0x20, VK_LWIN = 0x5B, VK_RWIN = 0x5C,
             VK_LSHIFT = 0xA0, VK_RSHIFT = 0xA1, VK_LCONTROL = 0xA2, VK_RCONTROL = 0xA3, VK_LMENU = 0xA4, VK_RMENU = 0xA5;
 
@@ -127,7 +127,7 @@ namespace HaKey
         public void Toggle(bool fromHotkey)
         {
             Enabled = !Enabled;
-            if (fromHotkey && Settings.PerApp && currentApp != null && AppLearned != null) AppLearned(currentApp, Enabled);
+            if (fromHotkey && Settings.PerApp && currentApp != null && !gameApp && AppLearned != null) AppLearned(currentApp, Enabled);
             if (Toggled != null) Toggled();
         }
 
@@ -157,8 +157,15 @@ namespace HaKey
         {
             ResetContext();
             string app = ProcessNameOf(hwnd);
-            if (app == null || app == OwnProcess || app == "explorer" || app == "shellexperiencehost" || app == "searchhost") { currentApp = null; return; }
+            if (app == null || app == OwnProcess || app == "explorer" || app == "shellexperiencehost" || app == "searchhost") { currentApp = null; gameApp = false; return; }
+            EnterApp(app);
+        }
+
+        /// Đã chuyển sang phần mềm app: đổi Việt/Anh theo danh sách. Tách riêng để kiểm thử gọi được.
+        public void EnterApp(string app)
+        {
             currentApp = app;
+            gameApp = Settings.GameApps.Contains(app);
             bool vi;
             if (Settings.PerApp && Settings.AppModes.TryGetValue(app, out vi) && vi != Settings.Enabled)
             {
@@ -166,6 +173,18 @@ namespace HaKey
                 DoReset();
                 if (AppSwitched != null) AppSwitched();
             }
+        }
+
+        // ---------- Kiểu Game: Enter mở khung chat → tiếng Việt; Enter gửi hoặc Esc → tiếng Anh ----------
+        volatile bool gameApp;
+        public bool InGame { get { return gameApp && Settings.PerApp; } }
+
+        void GameChat(bool open)
+        {
+            Settings.Enabled = open;
+            ResetContext();
+            if (open) capPending = true;   // như sau Enter: chữ đầu câu chat được viết hoa
+            if (AppSwitched != null) AppSwitched();
         }
 
         // ---------- Hook: chạy trên luồng riêng, ưu tiên cao, để không bị Windows bỏ qua khi giao diện bận ----------
@@ -303,6 +322,13 @@ namespace HaKey
 
             IntPtr fg = Sender != null ? IntPtr.Zero : Native.GetForegroundWindow();
             if (fg != lastWindow) { ResetContext(); lastWindow = fg; }
+            bool chatEnd = false;
+            if (InGame && vk == VK_ESCAPE && Enabled) { GameChat(false); return false; }
+            if (InGame && vk == VK_RETURN)
+            {
+                if (!Enabled) { GameChat(true); return false; }   // Enter mở khung chat
+                chatEnd = true;                                  // Enter gửi tin: xong chữ cuối rồi về tiếng Anh
+            }
             if (!Enabled) return false;
 
             bool shift = Down(VK_SHIFT);
@@ -330,7 +356,9 @@ namespace HaKey
             if (boundary)
             {
                 TrackSentence(vk, shift);
-                return OnBoundary(vk, scan, flags);
+                bool h = OnBoundary(vk, scan, flags);
+                if (chatEnd) GameChat(false);
+                return h;
             }
             ResetContext();
             return false;

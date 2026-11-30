@@ -53,11 +53,34 @@ static class HookTests
         return screen.ToString();
     }
 
-    static void AppLine(string text, string app, bool? vi, string expect)
+    static void AppLine(string text, string app, string mode, string expect)
     {
-        string got = Settings.WithAppLine(text, app, vi);
+        string got = Settings.WithAppLine(text, app, mode);
         if (got == expect) pass++;
         else { fail++; Console.WriteLine("SAI  danh sách phần mềm " + app + ": [" + got.Replace("\n", " | ") + "]"); }
+    }
+
+    /// Gõ trong phần mềm kiểu Game: bắt đầu ở tiếng Anh như khi vừa chuyển vào game. '~' là phím Esc.
+    static void Game(string keys, string expect)
+    {
+        Settings.Method = InputMethod.Telex; Settings.Charset = Charset.Unicode; Settings.AutoEnglish = true; Settings.ModernTone = false;
+        Settings.AutoCap = true; Settings.UndoBackspace = true; Settings.MacroEnabled = false; Settings.PerApp = true;
+        Settings.Enabled = true;
+        var t = new Typer();
+        t.EnterApp("league of legends");
+        screen.Length = 0;
+        foreach (char c in keys)
+        {
+            if (c == '~') { t.TestKeyDown(0x1B); continue; }
+            if (c == '\n') { Press(t, 0x0D); continue; }
+            shift = char.IsUpper(c);
+            Press(t, c == ' ' ? 0x20 : char.ToUpperInvariant(c));
+            shift = false;
+        }
+        string got = screen.ToString();
+        bool english = !Settings.Enabled;
+        if (got == expect && english) pass++;
+        else { fail++; Console.WriteLine("SAI  [Game] " + keys.Replace("\n", "⏎") + "  =>  " + got.Replace("\n", "⏎") + (english ? "" : " (chưa về tiếng Anh)") + "   (cần: " + expect.Replace("\n", "⏎") + ")"); }
     }
 
     static void Eq(string keys, string expect, InputMethod m = InputMethod.Telex, Charset cs = Charset.Unicode)
@@ -132,11 +155,22 @@ static class HookTests
         else { fail++; Console.WriteLine("SAI  đọc danh sách phần mềm"); }
         // Đặt, đổi, bỏ một phần mềm trong danh sách (nút chọn phần mềm đang mở)
         string apps = "# ghi chú\nacad = Anh\nZalo.exe = Việt";
-        AppLine(apps, "LoL.exe", false, "# ghi chú\nacad = Anh\nZalo.exe = Việt\nlol = Anh");
-        AppLine(apps, "zalo", false, "# ghi chú\nacad = Anh\nzalo = Anh");
+        AppLine(apps, "LoL.exe", "Anh", "# ghi chú\nacad = Anh\nZalo.exe = Việt\nlol = Anh");
+        AppLine(apps, "zalo", "Anh", "# ghi chú\nacad = Anh\nzalo = Anh");
         AppLine(apps, "ACAD", null, "# ghi chú\nZalo.exe = Việt");
         AppLine(apps, "game", null, apps);
-        AppLine("a = Anh\nb = Anh\na = Việt", "a", true, "b = Anh\na = Việt");
+        AppLine("a = Anh\nb = Anh\na = Việt", "a", "Việt", "b = Anh\na = Việt");
+        AppLine(apps, "acad", "Game", "# ghi chú\nacad = Game\nZalo.exe = Việt");
+        // Kiểu Game: WW dùng kĩ năng không thành ư; Enter mở chat gõ tiếng Việt; Enter gửi hoặc Esc về tiếng Anh
+        Settings.SetAppsText("league of legends = Game\nzalo = Việt");
+        if (Settings.GameApps.Contains("League of Legends") && Settings.AppModeName("league of legends") == "Game"
+            && Settings.AppModeName("zalo") == "Việt" && Settings.AppModeName("x") == "") pass++;
+        else { fail++; Console.WriteLine("SAI  đọc kiểu Game"); }
+        Game("wwqer", "wwqer");
+        Game("ww\nchaof banj\nww", "ww\nChào bạn\nww");
+        Game("ww\nhello\nqwe", "ww\nHello\nqwe");
+        Game("ww\nddi ~ww", "ww\nĐi ww");          // ~ = Esc: đóng chat, về tiếng Anh
+        Game("\nchaof\n\nvieejt\nw", "\nChào\n\nViệt\nw");
         Console.WriteLine("Giả lập phím: đạt " + pass + "/" + (pass + fail));
         return fail == 0 ? 0 : 1;
     }

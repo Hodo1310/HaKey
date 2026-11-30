@@ -534,7 +534,7 @@ namespace HaKey
         void EditApps()
         {
             string t = EditText("Việt/Anh theo phần mềm",
-                "Mỗi dòng: tên phần mềm = Anh hoặc Việt. Tên phần mềm là tên file chạy, không cần .exe " +
+                "Mỗi dòng: tên phần mềm = Anh, Việt hoặc Game. Tên phần mềm là tên file chạy, không cần .exe " +
                 "(acad là AutoCAD, winword là Word, excel, zalo...).",
                 Settings.AppsText, Settings.DefaultAppModes);
             if (t == null) return;
@@ -602,13 +602,14 @@ namespace HaKey
                 f.StartPosition = FormStartPosition.CenterParent; f.ShowInTaskbar = false;
                 f.ClientSize = new Size(S(420), S(480)); f.BackColor = Theme.Bg; f.Font = Theme.Font(9.5f);
                 var tip = new Label();
-                tip.Text = "Mở game hay phần mềm cần đặt trước, rồi chọn nó trong danh sách và bấm Anh hoặc Việt. " +
-                           "Từ lần sau vào phần mềm đó, bộ gõ tự chuyển.";
-                tip.Bounds = new Rectangle(S(12), S(10), S(396), S(58)); tip.ForeColor = Theme.Muted;
+                tip.Text = "Mở game hay phần mềm cần đặt trước, chọn nó trong danh sách rồi bấm Anh, Việt hoặc Game. " +
+                           "Game: gõ tiếng Anh để bấm phím kĩ năng, Enter mở khung chat thì gõ tiếng Việt, " +
+                           "Enter gửi hoặc Esc thì về tiếng Anh.";
+                tip.Bounds = new Rectangle(S(12), S(10), S(396), S(76)); tip.ForeColor = Theme.Muted;
                 var list = new ListView();
                 list.View = View.Details; list.FullRowSelect = true; list.MultiSelect = true; list.HideSelection = false;
                 list.HeaderStyle = ColumnHeaderStyle.Nonclickable; list.Font = Theme.Font(9.5f);
-                list.Bounds = new Rectangle(S(12), S(72), S(396), S(300));
+                list.Bounds = new Rectangle(S(12), S(90), S(396), S(282));
                 list.Columns.Add("Phần mềm", S(110));
                 list.Columns.Add("Cửa sổ", S(196));
                 list.Columns.Add("Gõ", S(64));
@@ -624,11 +625,11 @@ namespace HaKey
                     foreach (string k in Settings.AppModes.Keys) if (!names.ContainsKey(k)) names[k] = "(chưa mở)";
                     foreach (var kv in names)
                     {
-                        bool vi;
-                        string mode = Settings.AppModes.TryGetValue(kv.Key, out vi) ? (vi ? "Việt" : "Anh") : "";
+                        string mode = Settings.AppModeName(kv.Key);
                         var it = new ListViewItem(new[] { kv.Key, kv.Value, mode });
-                        if (mode == "Anh") it.ForeColor = Theme.En;
-                        else if (mode == "Việt") it.ForeColor = Theme.Vi;
+                        if (mode == Settings.ModeEn) it.ForeColor = Theme.En;
+                        else if (mode == Settings.ModeVi) it.ForeColor = Theme.Vi;
+                        else if (mode == Settings.ModeGame) it.ForeColor = Theme.Green;
                         if (!running.ContainsKey(kv.Key)) it.ForeColor = Theme.Muted;
                         it.Selected = keep.Contains(kv.Key);
                         list.Items.Add(it);
@@ -636,10 +637,10 @@ namespace HaKey
                     list.EndUpdate();
                 };
 
-                Action<bool?> apply = delegate(bool? vi)
+                Action<string> apply = delegate(string mode)
                 {
                     if (list.SelectedItems.Count == 0) { MessageBox.Show(f, "Chọn một phần mềm trong danh sách trước.", Installer.AppName); return; }
-                    foreach (ListViewItem it in list.SelectedItems) Settings.SetAppMode(it.Text, vi);
+                    foreach (ListViewItem it in list.SelectedItems) Settings.SetAppMode(it.Text, mode);
                     changed = true;
                     fill();
                     RefreshAll();
@@ -649,16 +650,20 @@ namespace HaKey
                 var en = new FlatButton("Anh"); en.Bounds = new Rectangle(S(12), by, bw, S(36));
                 var vn = new FlatButton("Việt"); vn.Bounds = new Rectangle(S(12) + bw + gap, by, bw, S(36));
                 vn.Fill = Theme.Vi; vn.HoverFill = Color.FromArgb(185, 28, 28);
-                var rm = FlatButton.Secondary("Bỏ"); rm.Bounds = new Rectangle(S(12) + 2 * (bw + gap), by, bw, S(36));
-                var rf = FlatButton.Secondary("Làm mới"); rf.Bounds = new Rectangle(S(12) + 3 * (bw + gap), by, S(408) - (S(12) + 3 * (bw + gap)), S(36));
-                en.Click += delegate { apply(false); };
-                vn.Click += delegate { apply(true); };
+                var gm = new FlatButton("Game"); gm.Bounds = new Rectangle(S(12) + 2 * (bw + gap), by, bw, S(36));
+                gm.Fill = Theme.Green; gm.HoverFill = Color.FromArgb(21, 128, 61);
+                var rm = FlatButton.Secondary("Bỏ"); rm.Bounds = new Rectangle(S(12) + 3 * (bw + gap), by, S(408) - (S(12) + 3 * (bw + gap)), S(36));
+                en.Click += delegate { apply(Settings.ModeEn); };
+                vn.Click += delegate { apply(Settings.ModeVi); };
+                gm.Click += delegate { apply(Settings.ModeGame); };
                 rm.Click += delegate { apply(null); };
+                int hw = (S(396) - gap) / 2;
+                var rf = FlatButton.Secondary("Làm mới"); rf.Bounds = new Rectangle(S(12), S(430), hw, S(36));
                 rf.Click += delegate { fill(); };
-                var close = FlatButton.Secondary("Đóng"); close.Bounds = new Rectangle(S(12), S(430), S(396), S(36));
+                var close = FlatButton.Secondary("Đóng"); close.Bounds = new Rectangle(S(12) + hw + gap, S(430), S(396) - hw - gap, S(36));
                 close.Click += delegate { f.Close(); };
                 f.Controls.Add(tip); f.Controls.Add(list);
-                f.Controls.Add(en); f.Controls.Add(vn); f.Controls.Add(rm); f.Controls.Add(rf); f.Controls.Add(close);
+                f.Controls.Add(en); f.Controls.Add(vn); f.Controls.Add(gm); f.Controls.Add(rm); f.Controls.Add(rf); f.Controls.Add(close);
                 fill();
                 f.ShowDialog(this);
             }
@@ -667,9 +672,11 @@ namespace HaKey
 
         static string AppsSummary()
         {
-            var en = new List<string>(); var vi = new List<string>();
-            foreach (var kv in Settings.AppModes) (kv.Value ? vi : en).Add(kv.Key);
-            string s = "Anh: " + (en.Count == 0 ? "(không có)" : string.Join(", ", en.ToArray()));
+            var en = new List<string>(); var vi = new List<string>(); var game = new List<string>();
+            foreach (var kv in Settings.AppModes)
+                (Settings.GameApps.Contains(kv.Key) ? game : kv.Value ? vi : en).Add(kv.Key);
+            string s = game.Count > 0 ? "Game: " + string.Join(", ", game.ToArray()) + "   " : "";
+            s += "Anh: " + (en.Count == 0 ? "(không có)" : string.Join(", ", en.ToArray()));
             if (vi.Count > 0) s += "   Việt: " + string.Join(", ", vi.ToArray());
             return s;
         }

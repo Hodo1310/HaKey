@@ -9,8 +9,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("HaKey")]
 [assembly: AssemblyProduct("HaKey")]
 [assembly: AssemblyDescription("Bộ gõ tiếng Việt tự nhận tiếng Anh")]
-[assembly: AssemblyVersion("1.4.2.0")]
-[assembly: AssemblyFileVersion("1.4.2.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyFileVersion("1.5.0.0")]
 
 namespace HaKey
 {
@@ -157,7 +157,8 @@ namespace HaKey
                     {
                         RefreshTray();
                         form.RefreshAll();
-                        if (Settings.ShowOsd) osd.Flash(Settings.Enabled ? "Tiếng Việt" : "English", Settings.Enabled ? Theme.Vi : Theme.En, 700);
+                        // Trong game không hiện bảng báo, tránh làm game toàn màn hình bị thu nhỏ
+                        if (Settings.ShowOsd && !Typer.InGame) osd.Flash(Settings.Enabled ? "Tiếng Việt" : "English", Settings.Enabled ? Theme.Vi : Theme.En, 700);
                     });
                 }
                 catch { }
@@ -257,7 +258,7 @@ namespace HaKey
             Settings.Save();
             RefreshTray();
             form.RefreshAll();
-            if (Settings.ShowOsd) osd.Flash(Settings.Enabled ? "Tiếng Việt" : "English", Settings.Enabled ? Theme.Vi : Theme.En, 900);
+            if (Settings.ShowOsd && !Typer.InGame) osd.Flash(Settings.Enabled ? "Tiếng Việt" : "English", Settings.Enabled ? Theme.Vi : Theme.En, 900);
         }
 
         ToolStripMenuItem Item(string text, EventHandler click)
