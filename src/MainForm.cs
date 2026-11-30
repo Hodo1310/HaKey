@@ -17,7 +17,7 @@ namespace HaKey
         ModeButton mode;
         Pills charset;
         Label charsetHint, clipSummary, methodLabel;
-        ToggleSwitch tModern, tStartup, tOsd, tAuto, tCap;
+        ToggleSwitch tModern, tStartup, tOsd, tAuto, tCap, tUndo;
         // Trang Anh-Việt
         RecentList recent;
         TextBox tryBox, enBox, viBox;
@@ -249,13 +249,15 @@ namespace HaKey
             go.Click += delegate { core.ConvertClipboardNow(); };
 
             Card c3 = NewCard(page, 16, 324, W - 32, 148);
-            tCap = OptionRow(c3, 6, "Tự viết hoa đầu câu", "sau . ! ? và Enter");
+            tCap = OptionRow(c3, 4, "Tự viết hoa đầu câu", "sau . ! ? và Enter");
             tCap.Changed += delegate { Settings.AutoCap = tCap.Checked; Changed(); };
-            tModern = OptionRow(c3, 40, "Bỏ dấu kiểu mới", "hoà, thuỷ");
+            tUndo = OptionRow(c3, 32, "Xoá lùi từng phím", "Đăng ⌫ thành Đang");
+            tUndo.Changed += delegate { Settings.UndoBackspace = tUndo.Checked; Changed(); };
+            tModern = OptionRow(c3, 60, "Bỏ dấu kiểu mới", "hoà, thuỷ");
             tModern.Changed += delegate { Settings.ModernTone = tModern.Checked; Changed(); };
-            tStartup = OptionRow(c3, 74, "Khởi động cùng Windows", "chạy nền khi mở máy");
+            tStartup = OptionRow(c3, 88, "Khởi động cùng Windows", "chạy nền khi mở máy");
             tStartup.Changed += delegate { Settings.Startup = tStartup.Checked; Installer.SetStartup(Settings.Startup); Changed(); };
-            tOsd = OptionRow(c3, 108, "Hiện thông báo nhỏ", "khi đổi Việt/Anh");
+            tOsd = OptionRow(c3, 116, "Hiện thông báo nhỏ", "khi đổi Việt/Anh");
             tOsd.Changed += delegate { Settings.ShowOsd = tOsd.Checked; Changed(); };
             return page;
         }
@@ -263,9 +265,9 @@ namespace HaKey
         /// Một dòng tuỳ chọn: tên đậm, ghi chú nhỏ bên cạnh, công tắc bên phải.
         ToggleSwitch OptionRow(Card card, int y, string title, string hint)
         {
-            Lbl(card, title, 16, y, 176, 34, Theme.Font(9.5f, FontStyle.Bold), Theme.Text).TextAlign = ContentAlignment.MiddleLeft;
-            Lbl(card, hint, 194, y, 160, 34, Theme.Font(8.5f), Theme.Muted).TextAlign = ContentAlignment.MiddleLeft;
-            return Put(card, new ToggleSwitch(), W - 32 - 16 - 44, y + 5, 44, 24);
+            Lbl(card, title, 16, y, 176, 28, Theme.Font(9.5f, FontStyle.Bold), Theme.Text).TextAlign = ContentAlignment.MiddleLeft;
+            Lbl(card, hint, 194, y, 160, 28, Theme.Font(8.5f), Theme.Muted).TextAlign = ContentAlignment.MiddleLeft;
+            return Put(card, new ToggleSwitch(), W - 32 - 16 - 44, y + 3, 44, 22);
         }
 
         // ----- Trang 2: Anh ↔ Việt -----
@@ -504,6 +506,7 @@ namespace HaKey
             tStartup.Checked = Settings.Startup;
             tOsd.Checked = Settings.ShowOsd;
             tCap.Checked = Settings.AutoCap;
+            tUndo.Checked = Settings.UndoBackspace;
             tAuto.Checked = Settings.AutoEnglish;
 
             convFrom.Selected = Settings.ConvFrom;

@@ -311,6 +311,7 @@ namespace HaKey
         bool OnBackspace()
         {
             if (comp.IsEmpty || shown.Length == 0) { Reset(); return false; }
+            if (Settings.UndoBackspace && IsAscii(comp.RawText)) return UndoLastKey();
             string before = shown;
             string target = before.Substring(0, before.Length - 1);
             if (target.Length == 0) { Reset(); return SendBackspaces(before); }
@@ -319,6 +320,32 @@ namespace HaKey
             int bs = Conv.Encode(before, Settings.Charset).Length - Conv.Encode(target, Settings.Charset).Length;
             if (bs == 1) return false;
             Send(bs, "", 0, 0, 0);
+            return true;
+        }
+
+        static bool IsAscii(string s)
+        {
+            foreach (char c in s) if (c > 0x7F) return false;
+            return true;
+        }
+
+        /// Xoá lùi như iPhone: bỏ phím vừa gõ chứ không bỏ chữ cuối. "Đăng" (DDangw) → "Đang", "tiếng" → "tiêng".
+        bool UndoLastKey()
+        {
+            string before = shown;
+            string raw = comp.RawText;
+            Composer c = comp.NewEmpty();
+            c.FeedAll(raw.Substring(0, raw.Length - 1));
+            string target = c.IsEmpty ? "" : c.Display;
+            comp = c;
+            shown = target;
+            string eb = Conv.Encode(before, Settings.Charset), ea = Conv.Encode(target, Settings.Charset);
+            int p = 0;
+            while (p < eb.Length && p < ea.Length && eb[p] == ea[p]) p++;
+            int bs = eb.Length - p;
+            string add = ea.Substring(p);
+            if (bs == 1 && add.Length == 0) return false;   // chỉ bớt một ký tự: để phím Backspace gốc đi qua
+            Send(bs, add, 0, 0, 0);
             return true;
         }
 

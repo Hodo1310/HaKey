@@ -30,9 +30,11 @@ static class HookTests
         }
     }
 
+    static bool undo = true;
+
     static string Run(string keys, InputMethod m, Charset cs)
     {
-        Settings.Method = m; Settings.Charset = cs; Settings.Enabled = true; Settings.AutoEnglish = true; Settings.ModernTone = false; Settings.AutoCap = true;
+        Settings.Method = m; Settings.Charset = cs; Settings.Enabled = true; Settings.AutoEnglish = true; Settings.ModernTone = false; Settings.AutoCap = true; Settings.UndoBackspace = undo;
         var t = new Typer();
         screen.Length = 0;
         for (int i = 0; i < keys.Length; i++)
@@ -72,7 +74,21 @@ static class HookTests
 
         Eq("ngayf mai cos meeting ddaays ", "ngày mai có meeting đấy ");
         Eq("Vieejt Nam.", "Việt Nam.");
+        // Xoá lùi như iPhone: bỏ phím vừa gõ
+        Eq("DDangw<", "Đang");
+        Eq("DDangw< ", "Đang ");
+        Eq("tieengs<", "tiêng");
+        Eq("tieengs<<g ", "tiêng ");
+        Eq("meeting<", "meetin");
+        Eq("anh<", "an");
+        Eq("nguowif<<", "ngươ");
+        Eq("nguowif< ", "ngươi ");
+        Eq("tieengs<<gs ", "tiếng ", InputMethod.Telex, Charset.VNIWin);
+        // Tắt tính năng: xoá từng ký tự như cũ
+        undo = false;
         Eq("tieengs<<ng ", "tiếng ");
+        Eq("DDangw<", "Đăn");
+        undo = true;
         Eq("hdd k thanhf chuwx dd dc ", "hđ k thành chữ đ dc ");
         Eq("cddt hdd ", "cđt hđ ", InputMethod.Telex, Charset.TCVN3);
         Eq("chuwxk luoonhieenr ", "chữk luônhiển ");
@@ -81,16 +97,15 @@ static class HookTests
         Eq("gias 3.5 trieeuj. xong ", "giá 3.5 triệu. Xong ");
         Eq("vaof www.google.com nhes ", "vào www.google.com nhé ");
         Eq("xong. meeting nhes ", "xong. Meeting nhé ");
-        Eq("tieengs<<<ng ", "ting ");
+        Eq("tieengs<<<ng ", "tiêng ");
         Eq("hoaf<<<<", "");
-        Eq("mees<eeting ", "meeting ");
+        Eq("mees<ting ", "meeting ");
         Eq("meeting<<<<<<<", "");
         Eq("test, file, user ", "test, file, user ");
         Eq("set max, tooi sex ddi ", "set max, tôi sẽ đi ");
         Eq("nguowif Vieejt ", "người Việt ", InputMethod.Telex, Charset.TCVN3);
         Eq("nguowif Vieejt ", "người Việt ", InputMethod.Telex, Charset.VNIWin);
         Eq("nguowif Vieejt ", "người Việt ", InputMethod.Telex, Charset.UnicodeCompound);
-        Eq("tieengs<<ng ", "tiếng ", InputMethod.Telex, Charset.VNIWin);
         Eq("Vie65t Nam d9i ho5c ", "Việt Nam đi học ", InputMethod.VNI);
         Console.WriteLine("Giả lập phím: đạt " + pass + "/" + (pass + fail));
         return fail == 0 ? 0 : 1;

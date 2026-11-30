@@ -17,6 +17,7 @@ namespace HaKey
         public static bool ShowOsd = true;
         public static bool HotkeyAltZ = false;
         public static bool AutoCap = true;     // tự viết hoa đầu câu (như iPhone)
+        public static bool UndoBackspace = true; // Backspace lùi phím vừa gõ khi đang gõ dở một chữ (như iPhone)
         // Chuyển mã clipboard
         public static int ConvFrom = 0;        // 0 tự đoán, 1 Unicode, 2 TCVN3, 3 VNI, 4 tổ hợp
         public static int ConvTo = 0;          // 0 Unicode, 1 TCVN3, 2 VNI, 3 tổ hợp
@@ -78,6 +79,7 @@ namespace HaKey
                             case "osd": ShowOsd = b; break;
                             case "hotkey_altz": HotkeyAltZ = b; break;
                             case "auto_cap": AutoCap = b; break;
+                            case "undo_bs": UndoBackspace = b; break;
                             case "conv_from": ConvFrom = Math.Max(0, Math.Min(4, n)); break;
                             case "conv_to": ConvTo = Math.Max(0, Math.Min(3, n)); break;
                             case "conv_case": ConvCase = Math.Max(0, Math.Min(4, n)); break;
@@ -151,6 +153,7 @@ namespace HaKey
                 sb.AppendLine("osd=" + B(ShowOsd));
                 sb.AppendLine("hotkey_altz=" + B(HotkeyAltZ));
                 sb.AppendLine("auto_cap=" + B(AutoCap));
+                sb.AppendLine("undo_bs=" + B(UndoBackspace));
                 sb.AppendLine("conv_from=" + ConvFrom);
                 sb.AppendLine("conv_to=" + ConvTo);
                 sb.AppendLine("conv_case=" + ConvCase);
