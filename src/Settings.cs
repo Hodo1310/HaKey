@@ -38,7 +38,7 @@ namespace HaKey
         public static volatile Dictionary<string, string> Macros = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         public static readonly string DefaultAppModes =
-            "# Mỗi dòng: tên phần mềm = Anh, Việt, Game hoặc CAD. Tên phần mềm là tên file chạy, không cần .exe\n" +
+            "# Mỗi dòng: tên phần mềm = English, Việt, Game hoặc CAD. Tên phần mềm là tên file chạy, không cần .exe\n" +
             "# Game: gõ tiếng Anh, bấm Enter mở chat thì gõ tiếng Việt, Enter gửi hoặc Esc thì về tiếng Anh\n" +
             "# CAD (AutoCAD): gõ lệnh bằng tiếng Anh, đang trong lệnh như MTEXT, TEXT thì gõ tiếng Việt\n" +
             "acad = CAD\ncmd = Anh\npowershell = Anh\npwsh = Anh\nwindowsterminal = Anh";
@@ -90,7 +90,7 @@ namespace HaKey
                 bool cad = v.StartsWith("c");
                 if (game) g.Add(name); else g.Remove(name);
                 if (cad) c.Add(name); else c.Remove(name);
-                d[name] = !(game || cad || v.StartsWith("a") || v.StartsWith("e"));   // "Anh"/"English"/"Game"/"CAD" bắt đầu ở tiếng Anh, còn lại là Việt
+                d[name] = !(game || cad || v.StartsWith("a") || v.StartsWith("e"));   // "English"/"Anh"/"Game"/"CAD" bắt đầu ở tiếng Anh, còn lại là Việt
             }
             GameApps = g;
             CadApps = c;
@@ -112,9 +112,9 @@ namespace HaKey
             SetAppMode(app, vi ? ModeVi : ModeEn);
         }
 
-        public const string ModeEn = "Anh", ModeVi = "Việt", ModeGame = "Game", ModeCad = "CAD";
+        public const string ModeEn = "English", ModeVi = "Việt", ModeGame = "Game", ModeCad = "CAD";
 
-        /// Kiểu đặt hiện tại của một phần mềm: "Anh", "Việt", "Game", "CAD" hoặc "" nếu chưa đặt.
+        /// Kiểu đặt hiện tại của một phần mềm: "English", "Việt", "Game", "CAD" hoặc "" nếu chưa đặt.
         public static string AppModeName(string app)
         {
             bool vi;

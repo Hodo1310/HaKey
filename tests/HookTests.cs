@@ -208,6 +208,11 @@ static class HookTests
         Settings.RememberApp("acad", true);
         if (Settings.AppModeName("acad") == "CAD") pass++; else { fail++; Console.WriteLine("SAI  phím tắt ghi đè kiểu CAD"); }
         AppLine(apps, "acad", "CAD", "# ghi chú\nacad = CAD\nZalo.exe = Việt");
+        // Kiểu tiếng Anh hiện là "English"; file cũ ghi "Anh" vẫn đọc được
+        Settings.SetAppsText("cmd = Anh\npwsh = English");
+        if (Settings.AppModeName("cmd") == "English" && Settings.AppModeName("pwsh") == "English") pass++;
+        else { fail++; Console.WriteLine("SAI  đọc kiểu English"); }
+        Settings.SetAppsText("acad = CAD\nzalo = Việt");
         Cad("exx\nmt\n[ddaay laf chuwx ]exx\n", "exx\nmt\nđây là chữ exx\n");
         Cad("l\n[ddd c\n]dd ", "l\nddd c\ndd ");                // LINE không phải lệnh chữ: giữ tiếng Anh
         Cad("dt [vieejt\n]", "dt việt\n");                      // gõ cách thay Enter để chạy lệnh

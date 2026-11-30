@@ -534,7 +534,7 @@ namespace HaKey
         void EditApps()
         {
             string t = EditText("Việt/Anh theo phần mềm",
-                "Mỗi dòng: tên phần mềm = Anh, Việt, Game hoặc CAD. Tên phần mềm là tên file chạy, không cần .exe " +
+                "Mỗi dòng: tên phần mềm = English, Việt, Game hoặc CAD. Tên phần mềm là tên file chạy, không cần .exe " +
                 "(acad là AutoCAD, winword là Word, excel, zalo...).",
                 Settings.AppsText, Settings.DefaultAppModes);
             if (t == null) return;
@@ -648,7 +648,7 @@ namespace HaKey
                 };
 
                 int bw = S(72), by = S(384), gap = S(8);
-                var en = new FlatButton("Anh"); en.Bounds = new Rectangle(S(12), by, bw, S(36));
+                var en = new FlatButton("English"); en.Bounds = new Rectangle(S(12), by, bw, S(36));
                 var vn = new FlatButton("Việt"); vn.Bounds = new Rectangle(S(12) + bw + gap, by, bw, S(36));
                 vn.Fill = Theme.Vi; vn.HoverFill = Color.FromArgb(185, 28, 28);
                 var gm = new FlatButton("Game"); gm.Bounds = new Rectangle(S(12) + 2 * (bw + gap), by, bw, S(36));
@@ -681,7 +681,7 @@ namespace HaKey
                 (Settings.GameApps.Contains(kv.Key) ? game : Settings.CadApps.Contains(kv.Key) ? cad : kv.Value ? vi : en).Add(kv.Key);
             string s = game.Count > 0 ? "Game: " + string.Join(", ", game.ToArray()) + "   " : "";
             if (cad.Count > 0) s += "CAD: " + string.Join(", ", cad.ToArray()) + "   ";
-            s += "Anh: " + (en.Count == 0 ? "(không có)" : string.Join(", ", en.ToArray()));
+            s += "English: " + (en.Count == 0 ? "(không có)" : string.Join(", ", en.ToArray()));
             if (vi.Count > 0) s += "   Việt: " + string.Join(", ", vi.ToArray());
             return s;
         }

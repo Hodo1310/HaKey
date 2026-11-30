@@ -31,7 +31,7 @@ Bộ gõ tiếng Việt cho Windows. Gõ lẫn tiếng Anh trong câu tiếng Vi
 - Đổi chế độ bằng phím tắt trong phần mềm nào thì lần sau vào lại phần mềm đó bộ gõ tự chuyển.
 - cmd, PowerShell và Windows Terminal mặc định gõ tiếng Anh, gõ lệnh không bị dính dấu.
 - AutoCAD mặc định dùng kiểu CAD: gõ lệnh bằng tiếng Anh, sửa chữ MTEXT, TEXT thì gõ tiếng Việt.
-- Muốn đặt trước thì mở phần mềm lên, vào tab Cài đặt, bấm "Chọn phần mềm đang mở" rồi chọn Anh, Việt, Game hoặc CAD.
+- Muốn đặt trước thì mở phần mềm lên, vào tab Cài đặt, bấm "Chọn phần mềm đang mở" rồi chọn English, Việt, Game hoặc CAD.
 
 **Gõ tắt**
 - `ko` ra không, `hdd` ra hợp đồng. Tự thêm cụm của mình trong tab Gõ tắt.
