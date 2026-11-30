@@ -83,6 +83,30 @@ static class HookTests
         else { fail++; Console.WriteLine("SAI  [Game] " + keys.Replace("\n", "⏎") + "  =>  " + got.Replace("\n", "⏎") + (english ? "" : " (chưa về tiếng Anh)") + "   (cần: " + expect.Replace("\n", "⏎") + ")"); }
     }
 
+    /// Gõ trong AutoCAD kiểu CAD: '[' = AutoCAD vào một lệnh (MTEXT...), ']' = AutoCAD rảnh lại, '#' = bấm phím tắt đổi Việt/Anh.
+    static void Cad(string keys, string expect, bool endVi = false)
+    {
+        Settings.Method = InputMethod.Telex; Settings.Charset = Charset.Unicode; Settings.AutoEnglish = true; Settings.ModernTone = false;
+        Settings.AutoCap = true; Settings.UndoBackspace = true; Settings.MacroEnabled = false; Settings.PerApp = true;
+        Settings.Enabled = true;
+        var t = new Typer();
+        t.EnterApp("acad");
+        screen.Length = 0;
+        foreach (char c in keys)
+        {
+            if (c == '[') { t.CadState(true); continue; }
+            if (c == ']') { t.CadState(false); continue; }
+            if (c == '#') { t.Toggle(true); continue; }
+            if (c == '\n') { Press(t, 0x0D); continue; }
+            shift = char.IsUpper(c);
+            Press(t, c == ' ' ? 0x20 : char.ToUpperInvariant(c));
+            shift = false;
+        }
+        string got = screen.ToString();
+        if (got == expect && Settings.Enabled == endVi) pass++;
+        else { fail++; Console.WriteLine("SAI  [CAD] " + keys.Replace("\n", "⏎") + "  =>  " + got.Replace("\n", "⏎") + (Settings.Enabled == endVi ? "" : " (sai chế độ cuối)") + "   (cần: " + expect.Replace("\n", "⏎") + ")"); }
+    }
+
     static void Eq(string keys, string expect, InputMethod m = InputMethod.Telex, Charset cs = Charset.Unicode)
     {
         string got = Run(keys, m, cs);
@@ -171,6 +195,19 @@ static class HookTests
         Game("ww\nhello\nqwe", "ww\nHello\nqwe");
         Game("ww\nddi ~ww", "ww\nĐi ww");          // ~ = Esc: đóng chat, về tiếng Anh
         Game("\nchaof\n\nvieejt\nw", "\nChào\n\nViệt\nw");
+        // Kiểu CAD: gõ lệnh tiếng Anh (exx không thành ẽ), đang trong lệnh MTEXT/TEXT thì gõ tiếng Việt
+        Settings.SetAppsText("acad = CAD\nzalo = Việt");
+        if (Settings.CadApps.Contains("ACAD") && Settings.AppModeName("acad") == "CAD" && !Settings.GameApps.Contains("acad")
+            && Settings.AppModeName("zalo") == "Việt") pass++;
+        else { fail++; Console.WriteLine("SAI  đọc kiểu CAD"); }
+        Settings.RememberApp("acad", true);
+        if (Settings.AppModeName("acad") == "CAD") pass++; else { fail++; Console.WriteLine("SAI  phím tắt ghi đè kiểu CAD"); }
+        AppLine(apps, "acad", "CAD", "# ghi chú\nacad = CAD\nZalo.exe = Việt");
+        Cad("exx\n[ddaay laf chuwx ]exx\n", "exx\nđây là chữ exx\n");
+        Cad("dd [dd ]dd ", "dd đ dd ");
+        Cad("l\n[c\n]mt\n[vieejt", "l\nc\nmt\nviệt", true);
+        Cad("[#chuwx ]ex ", "chuwx ex ");          // trong lệnh tự đổi sang tiếng Anh thì giữ đến khi AutoCAD rảnh
+        Cad("#vieejt ", "việt ", true);             // lúc rảnh tự bật tiếng Việt cũng được giữ
         Console.WriteLine("Giả lập phím: đạt " + pass + "/" + (pass + fail));
         return fail == 0 ? 0 : 1;
     }

@@ -32,13 +32,16 @@ namespace HaKey
         public static volatile Dictionary<string, bool> AppModes = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         /// Phần mềm đặt kiểu Game: mặc định tiếng Anh, Enter mở khung chat thì gõ tiếng Việt, Enter gửi hoặc Esc thì về tiếng Anh.
         public static volatile HashSet<string> GameApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        /// Phần mềm đặt kiểu CAD: gõ tên lệnh bằng tiếng Anh, đang trong một lệnh (MTEXT, TEXT...) thì gõ tiếng Việt.
+        public static volatile HashSet<string> CadApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         /// Gõ tắt: cụm gõ (viết thường) → cụm thay.
         public static volatile Dictionary<string, string> Macros = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         public static readonly string DefaultAppModes =
-            "# Mỗi dòng: tên phần mềm = Anh, Việt hoặc Game. Tên phần mềm là tên file chạy, không cần .exe\n" +
+            "# Mỗi dòng: tên phần mềm = Anh, Việt, Game hoặc CAD. Tên phần mềm là tên file chạy, không cần .exe\n" +
             "# Game: gõ tiếng Anh, bấm Enter mở chat thì gõ tiếng Việt, Enter gửi hoặc Esc thì về tiếng Anh\n" +
-            "acad = Anh\ncmd = Anh\npowershell = Anh\npwsh = Anh\nwindowsterminal = Anh";
+            "# CAD (AutoCAD): gõ lệnh bằng tiếng Anh, đang trong lệnh như MTEXT, TEXT thì gõ tiếng Việt\n" +
+            "acad = CAD\ncmd = Anh\npowershell = Anh\npwsh = Anh\nwindowsterminal = Anh";
         public static readonly string DefaultMacros =
             "# Mỗi dòng: cụm gõ tắt = cụm thay. Gõ cụm bên trái rồi bấm cách hoặc dấu câu.\n" +
             "ko = không\nhđ = hợp đồng\ncđt = chủ đầu tư";
@@ -77,16 +80,20 @@ namespace HaKey
             AppsText = text.Replace("\r", "");
             var d = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             var g = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var c = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var kv in ParsePairs(text))
             {
                 string name = kv.Key.ToLowerInvariant();
                 if (name.EndsWith(".exe")) name = name.Substring(0, name.Length - 4);
                 string v = kv.Value.ToLowerInvariant();
                 bool game = v.StartsWith("g");
+                bool cad = v.StartsWith("c");
                 if (game) g.Add(name); else g.Remove(name);
-                d[name] = !(game || v.StartsWith("a") || v.StartsWith("e"));   // "Anh"/"English"/"Game" là tiếng Anh, còn lại là Việt
+                if (cad) c.Add(name); else c.Remove(name);
+                d[name] = !(game || cad || v.StartsWith("a") || v.StartsWith("e"));   // "Anh"/"English"/"Game"/"CAD" bắt đầu ở tiếng Anh, còn lại là Việt
             }
             GameApps = g;
+            CadApps = c;
             AppModes = d;
         }
 
@@ -101,18 +108,18 @@ namespace HaKey
         /// Ghi nhớ chế độ của một phần mềm (khi người dùng đổi Việt/Anh bằng phím tắt trong phần mềm đó).
         public static void RememberApp(string app, bool vi)
         {
-            if (GameApps.Contains(app)) return;   // phần mềm kiểu Game tự đổi theo khung chat, không ghi đè
+            if (GameApps.Contains(app) || CadApps.Contains(app)) return;   // kiểu Game và CAD tự đổi, không ghi đè
             SetAppMode(app, vi ? ModeVi : ModeEn);
         }
 
-        public const string ModeEn = "Anh", ModeVi = "Việt", ModeGame = "Game";
+        public const string ModeEn = "Anh", ModeVi = "Việt", ModeGame = "Game", ModeCad = "CAD";
 
-        /// Kiểu đặt hiện tại của một phần mềm: "Anh", "Việt", "Game" hoặc "" nếu chưa đặt.
+        /// Kiểu đặt hiện tại của một phần mềm: "Anh", "Việt", "Game", "CAD" hoặc "" nếu chưa đặt.
         public static string AppModeName(string app)
         {
             bool vi;
             if (!AppModes.TryGetValue(app, out vi)) return "";
-            return GameApps.Contains(app) ? ModeGame : vi ? ModeVi : ModeEn;
+            return GameApps.Contains(app) ? ModeGame : CadApps.Contains(app) ? ModeCad : vi ? ModeVi : ModeEn;
         }
 
         /// Đặt kiểu cho một phần mềm (mode = null: bỏ khỏi danh sách) rồi ghi file.

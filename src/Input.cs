@@ -127,7 +127,7 @@ namespace HaKey
         public void Toggle(bool fromHotkey)
         {
             Enabled = !Enabled;
-            if (fromHotkey && Settings.PerApp && currentApp != null && !gameApp && AppLearned != null) AppLearned(currentApp, Enabled);
+            if (fromHotkey && Settings.PerApp && currentApp != null && !gameApp && !cadApp && AppLearned != null) AppLearned(currentApp, Enabled);
             if (Toggled != null) Toggled();
         }
 
@@ -157,7 +157,7 @@ namespace HaKey
         {
             ResetContext();
             string app = ProcessNameOf(hwnd);
-            if (app == null || app == OwnProcess || app == "explorer" || app == "shellexperiencehost" || app == "searchhost") { currentApp = null; gameApp = false; return; }
+            if (app == null || app == OwnProcess || app == "explorer" || app == "shellexperiencehost" || app == "searchhost") { currentApp = null; gameApp = false; cadApp = false; return; }
             EnterApp(app);
         }
 
@@ -166,6 +166,8 @@ namespace HaKey
         {
             currentApp = app;
             gameApp = Settings.GameApps.Contains(app);
+            cadApp = Settings.CadApps.Contains(app);
+            cadInCommand = false;
             bool vi;
             if (Settings.PerApp && Settings.AppModes.TryGetValue(app, out vi) && vi != Settings.Enabled)
             {
@@ -185,6 +187,84 @@ namespace HaKey
             ResetContext();
             if (open) capPending = true;   // như sau Enter: chữ đầu câu chat được viết hoa
             if (AppSwitched != null) AppSwitched();
+        }
+
+        // ---------- Kiểu CAD: AutoCAD rảnh (đang chờ gõ lệnh) → tiếng Anh; đang trong một lệnh (MTEXT, TEXT...) → tiếng Việt ----------
+        // Phím gõ lệnh và phím gõ chữ MTEXT đều vào cùng cửa sổ vùng vẽ, nên không nhìn cửa sổ được mà phải hỏi AutoCAD qua COM.
+        // Khi đang trong lệnh, AutoCAD từ chối mọi lời gọi COM (RPC_E_CALL_REJECTED), lúc rảnh thì CMDNAMES rỗng.
+        volatile bool cadApp, cadInCommand;
+        public bool InCad { get { return cadApp && Settings.PerApp; } }
+        /// Đang ở phần mềm tự đổi Việt/Anh (Game hoặc CAD): không hiện bảng báo mỗi lần đổi.
+        public bool AutoSwitching { get { return InGame || InCad; } }
+
+        /// Báo trạng thái AutoCAD: inCommand = đang trong một lệnh. Chỉ đổi chế độ khi trạng thái khác lần trước,
+        /// nên trong lúc đó người dùng tự bấm phím tắt đổi Việt/Anh vẫn được giữ.
+        public void CadState(bool inCommand)
+        {
+            if (!InCad || inCommand == cadInCommand) return;
+            cadInCommand = inCommand;
+            capPending = false;
+            if (Settings.Enabled == inCommand) return;
+            Enabled = inCommand;
+            if (AppSwitched != null) AppSwitched();
+        }
+
+        static readonly Dictionary<string, string> CadProgIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "acad", "AutoCAD.Application" }, { "zwcad", "ZWCAD.Application" }, { "gcad", "GstarCAD.Application" },
+        };
+        object cadObj;
+        string cadObjApp;
+
+        /// Hỏi AutoCAD: 1 = đang trong lệnh, 0 = rảnh, -1 = không hỏi được (giữ nguyên chế độ).
+        int QueryCad(string app)
+        {
+            string progId;
+            if (!CadProgIds.TryGetValue(app, out progId)) return -1;
+            try
+            {
+                if (cadObj == null || cadObjApp != app) { cadObj = Marshal.GetActiveObject(progId); cadObjApp = app; }
+                object doc = cadObj.GetType().InvokeMember("ActiveDocument", System.Reflection.BindingFlags.GetProperty, null, cadObj, null);
+                object v = doc.GetType().InvokeMember("GetVariable", System.Reflection.BindingFlags.InvokeMethod, null, doc, new object[] { "CMDNAMES" });
+                Marshal.ReleaseComObject(doc);
+                return string.IsNullOrEmpty(v as string) ? 0 : 1;
+            }
+            catch (Exception e)
+            {
+                if (e is System.Reflection.TargetInvocationException && e.InnerException != null) e = e.InnerException;
+                var ce = e as COMException;
+                uint hr = ce == null ? 0 : (uint)ce.ErrorCode;
+                if (hr == 0x80010001 || hr == 0x8001010A) return 1;   // RPC_E_CALL_REJECTED, RPC_E_SERVERCALL_RETRYLATER: đang bận trong lệnh
+                cadObj = null;   // AutoCAD đã tắt hoặc chưa mở bản vẽ: lần sau lấy lại
+                return -1;
+            }
+        }
+
+        Thread cadThread;
+
+        void StartCadWatch()
+        {
+            cadThread = new Thread(delegate()
+            {
+                while (true)
+                {
+                    try
+                    {
+                        string app = currentApp;
+                        if (InCad && app != null)
+                        {
+                            int s = QueryCad(app);
+                            if (s >= 0) CadState(s == 1);
+                            Thread.Sleep(120);
+                        }
+                        else { cadObj = null; Thread.Sleep(300); }
+                    }
+                    catch { Thread.Sleep(1000); }
+                }
+            });
+            cadThread.IsBackground = true;
+            cadThread.Name = "HaKey.Cad";
+            cadThread.Start();
         }
 
         // ---------- Hook: chạy trên luồng riêng, ưu tiên cao, để không bị Windows bỏ qua khi giao diện bận ----------
@@ -222,6 +302,7 @@ namespace HaKey
             hookThread.Name = "HaKey.Hook";
             hookThread.Start();
             ready.WaitOne(3000);
+            StartCadWatch();
         }
 
         public void Uninstall()

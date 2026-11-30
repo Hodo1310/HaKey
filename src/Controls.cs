@@ -27,6 +27,7 @@ namespace HaKey
         public static readonly Color Field = Color.FromArgb(248, 250, 252);
         public static readonly Color Header = Color.FromArgb(15, 23, 42);
         public static readonly Color Green = Color.FromArgb(22, 163, 74);
+        public static readonly Color Cad = Color.FromArgb(124, 58, 237);
 
         public static void Init()
         {

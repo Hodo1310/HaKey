@@ -29,8 +29,9 @@ Bộ gõ tiếng Việt cho Windows. Gõ lẫn tiếng Anh trong câu tiếng Vi
 
 **Nhớ Việt hay Anh theo từng phần mềm**
 - Đổi chế độ bằng phím tắt trong phần mềm nào thì lần sau vào lại phần mềm đó bộ gõ tự chuyển.
-- AutoCAD, cmd, PowerShell và Windows Terminal mặc định gõ tiếng Anh, gõ lệnh không bị dính dấu.
-- Muốn đặt trước thì mở phần mềm lên, vào tab Cài đặt, bấm "Chọn phần mềm đang mở" rồi chọn Anh, Việt hoặc Game.
+- cmd, PowerShell và Windows Terminal mặc định gõ tiếng Anh, gõ lệnh không bị dính dấu.
+- AutoCAD mặc định dùng kiểu CAD: gõ lệnh bằng tiếng Anh, sửa chữ MTEXT, TEXT thì gõ tiếng Việt.
+- Muốn đặt trước thì mở phần mềm lên, vào tab Cài đặt, bấm "Chọn phần mềm đang mở" rồi chọn Anh, Việt, Game hoặc CAD.
 
 **Gõ tắt**
 - `ko` ra không, `hdd` ra hợp đồng. Tự thêm cụm của mình trong tab Gõ tắt.
@@ -60,6 +61,19 @@ Cách đặt, lấy League of Legends làm ví dụ:
 3. Chọn dòng `league of legends` rồi bấm nút Game.
 
 Màn hình sảnh chờ của LoL là một phần mềm khác (`leagueclientux`), phần đó để gõ tiếng Việt bình thường. Nếu bạn đóng khung chat bằng chuột thì HaKey không biết, lúc đó bấm Esc một lần là về tiếng Anh.
+
+## Dùng với AutoCAD
+
+Gõ lệnh trong AutoCAD phải gõ tiếng Anh, `exx` mà bị đổi thành chữ có dấu thì lệnh sai. Nhưng viết chữ trên bản vẽ lại cần tiếng Việt. Ở kiểu CAD, HaKey hỏi AutoCAD xem nó đang làm gì:
+
+- AutoCAD đang chờ gõ lệnh thì HaKey gõ tiếng Anh.
+- Đang trong một lệnh, ví dụ khung soạn MTEXT, sửa chữ TEXT, DTEXT, thì HaKey gõ tiếng Việt. Đóng khung chữ là về tiếng Anh.
+- Đang trong lệnh mà bấm phím tắt đổi sang tiếng Anh thì HaKey giữ tiếng Anh cho tới khi lệnh đó xong.
+- Không hiện bảng báo đổi chế độ, vì trong AutoCAD chế độ đổi liên tục.
+
+Trong các lệnh vẽ như LINE, HaKey cũng để tiếng Việt, nhưng gõ số, toạ độ và các chữ chọn một kí tự (C, U) vẫn ra đúng như cũ.
+
+Máy đã cài bản cũ thì dòng `acad` trong danh sách phần mềm vẫn là Anh. Mở AutoCAD, vào tab Cài đặt, bấm "Chọn phần mềm đang mở", chọn dòng `acad` rồi bấm nút CAD. Kiểu này mới thử trên AutoCAD 2021.
 
 ## Cài đặt
 
@@ -97,7 +111,7 @@ Chạy `build.cmd`. Script dùng trình biên dịch C# có sẵn trong Windows 
 | `src\Lang.cs` | Quyết định từ vừa gõ là tiếng Anh hay tiếng Việt |
 | `src\Charset.cs` | Các bảng mã và chuyển mã |
 | `src\TextCase.cs` | Đổi chữ hoa, thường, giữ tên riêng |
-| `src\Input.cs` | Bắt phím toàn hệ thống trên luồng riêng, gõ tắt, nhớ theo phần mềm, kiểu Game |
+| `src\Input.cs` | Bắt phím toàn hệ thống trên luồng riêng, gõ tắt, nhớ theo phần mềm, kiểu Game, kiểu CAD |
 | `src\Updater.cs` | Kiểm tra và tải bản mới từ GitHub Releases |
 | `src\MainForm.cs`, `src\Controls.cs` | Giao diện |
 | `src\Installer.cs` | Cài, gỡ, lối tắt, tự khởi động |

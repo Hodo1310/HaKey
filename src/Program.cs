@@ -9,8 +9,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("HaKey")]
 [assembly: AssemblyProduct("HaKey")]
 [assembly: AssemblyDescription("Bộ gõ tiếng Việt tự nhận tiếng Anh")]
-[assembly: AssemblyVersion("1.5.0.0")]
-[assembly: AssemblyFileVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
+[assembly: AssemblyFileVersion("1.6.0.0")]
 
 namespace HaKey
 {
@@ -162,8 +162,8 @@ namespace HaKey
                     {
                         RefreshTray();
                         form.RefreshAll();
-                        // Trong game không hiện bảng báo, tránh làm game toàn màn hình bị thu nhỏ
-                        if (Settings.ShowOsd && !Typer.InGame) osd.Flash(Settings.Enabled ? "Tiếng Việt" : "English", Settings.Enabled ? Theme.Vi : Theme.En, 700);
+                        // Trong game không hiện bảng báo (tránh làm game toàn màn hình bị thu nhỏ), trong AutoCAD cũng không vì đổi liên tục
+                        if (Settings.ShowOsd && !Typer.AutoSwitching) osd.Flash(Settings.Enabled ? "Tiếng Việt" : "English", Settings.Enabled ? Theme.Vi : Theme.En, 700);
                     });
                 }
                 catch { }
