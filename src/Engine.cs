@@ -201,7 +201,8 @@ namespace HaKey
             int r = Process(c, up);
             if (r == 0 || r == 2) L.Add(new Letter(c, up, 0));
             if (r != 0) Transformed = true;
-            if (AutoEnglish && !RawMode && !Viet.ValidPrefix(Skeleton())) RawMode = true;
+            // Chưa có nguyên âm thì chưa kết luận: chữ viết tắt như hđ, đc, cđt vẫn cần ghép dd thành đ.
+            if (AutoEnglish && !RawMode && HasVowel() && !Viet.ValidPrefix(Skeleton())) RawMode = true;
         }
 
         public void FeedAll(string keys) { foreach (char k in keys) Feed(k); }
@@ -219,9 +220,16 @@ namespace HaKey
             }
         }
 
-        bool HasVowel()
+        public bool HasVowel()
         {
             foreach (Letter x in L) if (Viet.IsVowelBase(x.Base)) return true;
+            return false;
+        }
+
+        /// Có chữ đ (gõ dd hoặc d9): dấu hiệu rõ là đang gõ tiếng Việt.
+        public bool HasStroke()
+        {
+            foreach (Letter x in L) if (x.Base == 'd' && x.Mark == 4) return true;
             return false;
         }
 

@@ -70,6 +70,8 @@ static class HookTests
         Eq("ngayf mai cos meeting ddaays ", "ngày mai có meeting đấy ");
         Eq("Vieejt Nam.", "Việt Nam.");
         Eq("tieengs<<ng ", "tiếng ");
+        Eq("hdd k thanhf chuwx dd dc ", "hđ k thành chữ đ dc ");
+        Eq("cddt hdd ", "cđt hđ ", InputMethod.Telex, Charset.TCVN3);
         Eq("tieengs<<<ng ", "ting ");
         Eq("hoaf<<<<", "");
         Eq("mees<eeting ", "meeting ");

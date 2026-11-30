@@ -15,7 +15,7 @@ namespace HaKey
     public static class Installer
     {
         public const string AppName = "HaKey";
-        public const string Version = "1.1.0";
+        public const string Version = "1.1.1";
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\HaKey";
 

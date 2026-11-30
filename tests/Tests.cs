@@ -119,6 +119,15 @@ static class Tests
         Eq("away", "away");
         Eq("saw law two", "saw law two");
 
+        // Chữ viết tắt khi chat: không có nguyên âm nhưng gõ dd thì vẫn ra đ
+        Eq("hdd k thanhf chuwx dd dc", "hđ k thành chữ đ dc");
+        Eq("ddc ddk cddt qdd ndd", "đc đk cđt qđ nđ");
+        Eq("Hdd DD", "Hđ Đ");
+        Eq("add odd address", "add odd address");
+        Eq("www ww html pdf", "www ww html pdf");
+        Eq("d9", "đ", InputMethod.VNI);
+        Eq("hd9", "hđ", InputMethod.VNI);
+
         // Từ trùng cả hai: xét ngữ cảnh
         Eq("max", "mã");
         Eq("set max", "set max");

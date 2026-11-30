@@ -75,6 +75,7 @@ namespace HaKey
             if (!c.AutoEnglish) en = false;
             else if (UserVi.Contains(lr) || UserVi.Contains(lv)) en = false;
             else if (UserEn.Contains(lr)) en = true;
+            else if (!c.HasVowel()) en = !c.HasStroke();   // chữ viết tắt: hđ, đc, cđt giữ đ; www, ww trả lại phím
             else if (c.RawMode || !c.IsValidVietnamese()) en = true;
             else if (StrongEn.Contains(lr)) en = true;
             else if (WeakEn.Contains(lr)) en = previous == WordLang.En;
