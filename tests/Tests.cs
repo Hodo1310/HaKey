@@ -136,6 +136,13 @@ static class Tests
         Eq("basket postman tested testing castle", "basket postman tested testing castle");
         Eq("meeting user class sorry", "meeting user class sorry");
 
+        // Gõ d sau nguyên âm như UniKey, và số dính liền sau chữ
+        Eq("caps dodofng 4x95", "cáp đồng 4x95");
+        Eq("dodofng ddoongf dodi dduowcj doddi", "đồng đồng đoi được doddi");
+        Eq("phair3x185 caps4x95", "phải3x185 cáp4x95");
+        Eq("did dad deed dated dived", "did dad deed dated dived");
+        Eq("mp3 abc123 h2o", "mp3 abc123 h2o");
+
         // Đối chiếu quy tắc UniKey: vần + âm cuối, phụ âm đầu k/c, g/gh, ng/ngh
         Eq("quyts quynhf gieengs khuyeens", "quýt quỳnh giếng khuyến");
         Eq("ker kiaf kieems ghees nghix gaf ngur cas", "kẻ kìa kiếm ghế nghĩ gà ngủ cá");

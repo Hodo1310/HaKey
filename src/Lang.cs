@@ -25,7 +25,7 @@ namespace HaKey
 
         // Từ tiếng Anh gõ Telex ra chữ Việt hợp lệ nhưng hiếm gặp: luôn trả về tiếng Anh.
         public static readonly HashSet<string> StrongEn = Make(@"
-            is as us or if of has his this was war how now row chow
+            is as us or if of has his this was war how now row chow did dad deed
             see seen tee keen seem deem teem tree door poor moor room boom doom loom soon boon
             pair per her bar dir pos dos sos ux ox ax ex os
             test tests box boxes taxi visa away

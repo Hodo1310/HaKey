@@ -424,6 +424,14 @@ namespace HaKey
                         if (last.Mark == 0) { last.Mark = 4; return 1; }
                         last.Mark = 0; literal += 'd'; return 2;
                     }
+                    // Gõ d sau nguyên âm (dod → đo, dodofng → đồng) như UniKey: d không thể là âm cuối tiếng Việt,
+                    // nên nếu chữ đầu là d thì biến nó thành đ, miễn chữ vẫn đúng chính tả.
+                    if (L[0].Base == 'd' && L[0].Mark == 0 && HasVowel())
+                    {
+                        L[0].Mark = 4;
+                        if (Viet.ValidPrefix(Skeleton())) return 1;
+                        L[0].Mark = 0;
+                    }
                 }
                 return 0;
             }
@@ -524,6 +532,8 @@ namespace HaKey
         string TailText(string tail, int depth)
         {
             char f = char.ToLowerInvariant(tail[0]);
+            // Số dính liền sau chữ (phair3x185 → phải3x185): giữ chữ Việt, phần từ số trở đi để nguyên phím
+            if (Method == InputMethod.Telex && f >= '0' && f <= '9') return tail;
             if (f < 'a' || f > 'z' || Viet.IsVowelBase(f) || f == 'w') return null;   // phần sau phải mở đầu bằng phụ âm
             if (tail.Length == 1) return "bklqv".IndexOf(f) >= 0 ? tail : null;   // không lấy d: đuôi -ed (tested)
             string lt = tail.ToLowerInvariant();
