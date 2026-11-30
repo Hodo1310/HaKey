@@ -53,6 +53,13 @@ static class HookTests
         return screen.ToString();
     }
 
+    static void AppLine(string text, string app, bool? vi, string expect)
+    {
+        string got = Settings.WithAppLine(text, app, vi);
+        if (got == expect) pass++;
+        else { fail++; Console.WriteLine("SAI  danh sách phần mềm " + app + ": [" + got.Replace("\n", " | ") + "]"); }
+    }
+
     static void Eq(string keys, string expect, InputMethod m = InputMethod.Telex, Charset cs = Charset.Unicode)
     {
         string got = Run(keys, m, cs);
@@ -123,6 +130,13 @@ static class HookTests
         if (Settings.AppModes.TryGetValue("acad", out v1) && !v1 && Settings.AppModes.TryGetValue("zalo", out v2) && v2
             && Settings.AppModes.TryGetValue("EXCEL", out v3) && !v3 && Settings.AppModes.Count == 3) pass++;
         else { fail++; Console.WriteLine("SAI  đọc danh sách phần mềm"); }
+        // Đặt, đổi, bỏ một phần mềm trong danh sách (nút chọn phần mềm đang mở)
+        string apps = "# ghi chú\nacad = Anh\nZalo.exe = Việt";
+        AppLine(apps, "LoL.exe", false, "# ghi chú\nacad = Anh\nZalo.exe = Việt\nlol = Anh");
+        AppLine(apps, "zalo", false, "# ghi chú\nacad = Anh\nzalo = Anh");
+        AppLine(apps, "ACAD", null, "# ghi chú\nZalo.exe = Việt");
+        AppLine(apps, "game", null, apps);
+        AppLine("a = Anh\nb = Anh\na = Việt", "a", true, "b = Anh\na = Việt");
         Console.WriteLine("Giả lập phím: đạt " + pass + "/" + (pass + fail));
         return fail == 0 ? 0 : 1;
     }

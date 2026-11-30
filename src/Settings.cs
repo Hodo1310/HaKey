@@ -92,20 +92,37 @@ namespace HaKey
         }
 
         /// Ghi nhớ chế độ của một phần mềm (khi người dùng đổi Việt/Anh bằng phím tắt trong phần mềm đó).
-        public static void RememberApp(string app, bool vi)
+        public static void RememberApp(string app, bool vi) { SetAppMode(app, vi); }
+
+        /// Đặt chế độ cho một phần mềm (vi = null: bỏ khỏi danh sách) rồi ghi file.
+        public static void SetAppMode(string app, bool? vi)
         {
-            var lines = new List<string>(AppsText.Split('\n'));
-            string val = app + " = " + (vi ? "Việt" : "Anh");
+            SetAppsText(WithAppLine(AppsText, app, vi));
+            SaveApps();
+        }
+
+        /// Sửa dòng của một phần mềm trong danh sách dạng văn bản, giữ nguyên các dòng khác và ghi chú.
+        /// vi = null thì xoá dòng đó. Tên so không phân biệt hoa thường, có hay không .exe đều được.
+        public static string WithAppLine(string text, string app, bool? vi)
+        {
+            app = app.Trim().ToLowerInvariant();
+            if (app.EndsWith(".exe")) app = app.Substring(0, app.Length - 4);
+            var lines = new List<string>(text.Replace("\r", "").Split('\n'));
+            string val = vi == null ? null : app + " = " + (vi.Value ? "Việt" : "Anh");
             bool found = false;
-            for (int i = 0; i < lines.Count; i++)
+            for (int i = lines.Count - 1; i >= 0; i--)
             {
                 string l = lines[i].Trim();
                 int eq = l.IndexOf('=');
-                if (!l.StartsWith("#") && eq > 0 && string.Equals(l.Substring(0, eq).Trim(), app, StringComparison.OrdinalIgnoreCase)) { lines[i] = val; found = true; }
+                if (l.StartsWith("#") || eq <= 0) continue;
+                string k = l.Substring(0, eq).Trim().ToLowerInvariant();
+                if (k.EndsWith(".exe")) k = k.Substring(0, k.Length - 4);
+                if (k != app) continue;
+                if (val == null || found) lines.RemoveAt(i);
+                else { lines[i] = val; found = true; }
             }
-            if (!found) lines.Add(val);
-            SetAppsText(string.Join("\n", lines.ToArray()).Trim());
-            SaveApps();
+            if (val != null && !found) lines.Add(val);
+            return string.Join("\n", lines.ToArray()).Trim();
         }
 
         static string LoadTextFile(string path, string def)

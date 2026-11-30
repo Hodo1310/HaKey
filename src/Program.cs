@@ -9,8 +9,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("HaKey")]
 [assembly: AssemblyProduct("HaKey")]
 [assembly: AssemblyDescription("Bộ gõ tiếng Việt tự nhận tiếng Anh")]
-[assembly: AssemblyVersion("1.4.1.0")]
-[assembly: AssemblyFileVersion("1.4.1.0")]
+[assembly: AssemblyVersion("1.4.2.0")]
+[assembly: AssemblyFileVersion("1.4.2.0")]
 
 namespace HaKey
 {
@@ -113,6 +113,8 @@ namespace HaKey
                     bmp.Save(System.IO.Path.Combine(dir, "page" + i + ".png"), System.Drawing.Imaging.ImageFormat.Png);
                 }
             }
+            form.ShowPage(4);
+            form.SnapPickApps(System.IO.Path.Combine(dir, "chon-phan-mem.png"));
             Exiting = true;
             form.Close();
         }

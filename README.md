@@ -8,7 +8,7 @@ Bộ gõ tiếng Việt cho Windows. Gõ lẫn tiếng Anh trong câu tiếng Vi
 
 - Kiểu gõ Telex và VNI. Bảng mã Unicode, TCVN3 (ABC), VNI Windows, Unicode tổ hợp.
 - Tự nhận từ tiếng Anh và trả lại đúng phím đã gõ. Từ gõ kiểu nào cũng có nghĩa (max và mã, car và cả) thì bộ gõ xem từ đứng trước là Anh hay Việt. Chọn sai thì bấm vào từ đó trong tab Anh ↔ Việt, lần sau bộ gõ nhớ.
-- Nhớ Việt/Anh theo phần mềm: đổi chế độ bằng phím tắt trong phần mềm nào thì lần sau vào lại phần mềm đó bộ gõ tự chuyển. AutoCAD và cửa sổ lệnh mặc định gõ tiếng Anh, gõ lệnh không bị dính dấu.
+- Nhớ Việt/Anh theo phần mềm: đổi chế độ bằng phím tắt trong phần mềm nào thì lần sau vào lại phần mềm đó bộ gõ tự chuyển. Muốn đặt trước cho game hay phần mềm nào thì mở nó lên, vào tab Cài đặt, bấm "Chọn phần mềm đang mở" rồi chọn Anh hoặc Việt. AutoCAD và cửa sổ lệnh mặc định gõ tiếng Anh, gõ lệnh không bị dính dấu.
 - Gõ tắt: `ko` ra "không", `hdd` (hđ) ra "hợp đồng". Tự thêm cụm của mình trong tab Gõ tắt.
 - Học theo bàn phím iPhone: tự viết hoa đầu câu, Backspace lùi phím vừa gõ (Đăng lùi thành Đang).
 - Chuyển mã clipboard giống UniKey: Ctrl+Shift+F9 chuyển ngay, Ctrl+Shift+F6 mở công cụ chuyển mã. Có đổi chữ HOA, thường, hoa đầu câu, hoa mỗi từ, bỏ dấu. Chữ viết tắt (UBND, TCVN) và tên riêng trong danh sách (Hà Nội, Sông Đà) được giữ nguyên.

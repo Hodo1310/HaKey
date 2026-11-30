@@ -430,9 +430,11 @@ namespace HaKey
             tPerApp = Put(c1, new ToggleSwitch(), W - 32 - 16 - 44, 9, 44, 24);
             tPerApp.Changed += delegate { Settings.PerApp = tPerApp.Checked; Changed(); };
             Lbl(c1, "Đổi Việt/Anh bằng phím tắt trong phần mềm nào, lần sau vào lại phần mềm đó bộ gõ tự chuyển theo.",
-                16, 36, W - 64, 40, Theme.Font(8.5f), Theme.Muted);
-            appsSummary = Lbl(c1, "", 16, 88, W - 64 - 110, 22, Theme.Font(8.5f), Theme.Text);
-            Link(c1, "Sửa danh sách ›", W - 32 - 16 - 110, 90, 110, 20, delegate { EditApps(); }).TextAlign = ContentAlignment.TopRight;
+                16, 34, W - 64, 36, Theme.Font(8.5f), Theme.Muted);
+            appsSummary = Lbl(c1, "", 16, 70, W - 64, 20, Theme.Font(8.5f), Theme.Text);
+            appsSummary.AutoEllipsis = true;
+            Link(c1, "Chọn phần mềm đang mở ›", 16, 92, 200, 20, delegate { PickApps(); });
+            Link(c1, "Sửa danh sách ›", W - 32 - 16 - 110, 92, 110, 20, delegate { EditApps(); }).TextAlign = ContentAlignment.TopRight;
 
             // Cài đặt, gỡ, cập nhật
             Card c2 = NewCard(page, 16, 282, W - 32, 192);
@@ -540,6 +542,127 @@ namespace HaKey
             Settings.SaveApps();
             RefreshAll();
             ShowToast("Đã lưu danh sách " + Settings.AppModes.Count + " phần mềm.");
+        }
+
+        /// Phần mềm đang mở cửa sổ (tên file chạy viết thường → tiêu đề cửa sổ), bỏ HaKey và phần vỏ Windows.
+        static SortedDictionary<string, string> RunningApps()
+        {
+            var d = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            string own = System.Diagnostics.Process.GetCurrentProcess().ProcessName.ToLowerInvariant();
+            foreach (var p in System.Diagnostics.Process.GetProcesses())
+            {
+                try
+                {
+                    if (p.MainWindowHandle == IntPtr.Zero) continue;
+                    string title = p.MainWindowTitle;
+                    if (string.IsNullOrEmpty(title)) continue;
+                    string name = p.ProcessName.ToLowerInvariant();
+                    if (name == own || name == "explorer" || name == "shellexperiencehost" || name == "searchhost"
+                        || name == "textinputhost" || name == "applicationframehost") continue;
+                    if (!d.ContainsKey(name)) d[name] = title;
+                }
+                catch { }
+                finally { p.Dispose(); }
+            }
+            return d;
+        }
+
+        /// Chụp hộp chọn phần mềm ra ảnh (dùng cho --snap khi kiểm tra giao diện).
+        public void SnapPickApps(string path)
+        {
+            var t = new Timer(); t.Interval = 300;
+            t.Tick += delegate
+            {
+                t.Stop();
+                foreach (Form f in Application.OpenForms)
+                {
+                    if (f == this) continue;
+                    using (var bmp = new Bitmap(f.Width, f.Height))
+                    {
+                        f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));
+                        bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                    f.Close();
+                    break;
+                }
+            };
+            t.Start();
+            PickApps();
+            t.Dispose();
+        }
+
+        /// Hộp chọn phần mềm đang mở (và phần mềm đã có trong danh sách) để đặt gõ tiếng Anh hay tiếng Việt.
+        void PickApps()
+        {
+            bool changed = false;
+            using (var f = new Form())
+            {
+                f.Text = "Chọn phần mềm";
+                f.FormBorderStyle = FormBorderStyle.FixedDialog; f.MinimizeBox = false; f.MaximizeBox = false;
+                f.StartPosition = FormStartPosition.CenterParent; f.ShowInTaskbar = false;
+                f.ClientSize = new Size(S(420), S(480)); f.BackColor = Theme.Bg; f.Font = Theme.Font(9.5f);
+                var tip = new Label();
+                tip.Text = "Mở game hay phần mềm cần đặt trước, rồi chọn nó trong danh sách và bấm Anh hoặc Việt. " +
+                           "Từ lần sau vào phần mềm đó, bộ gõ tự chuyển.";
+                tip.Bounds = new Rectangle(S(12), S(10), S(396), S(58)); tip.ForeColor = Theme.Muted;
+                var list = new ListView();
+                list.View = View.Details; list.FullRowSelect = true; list.MultiSelect = true; list.HideSelection = false;
+                list.HeaderStyle = ColumnHeaderStyle.Nonclickable; list.Font = Theme.Font(9.5f);
+                list.Bounds = new Rectangle(S(12), S(72), S(396), S(300));
+                list.Columns.Add("Phần mềm", S(110));
+                list.Columns.Add("Cửa sổ", S(196));
+                list.Columns.Add("Gõ", S(64));
+
+                Action fill = delegate
+                {
+                    var keep = new HashSet<string>();
+                    foreach (ListViewItem it in list.SelectedItems) keep.Add(it.Text);
+                    list.BeginUpdate();
+                    list.Items.Clear();
+                    var running = RunningApps();
+                    var names = new SortedDictionary<string, string>(running, StringComparer.OrdinalIgnoreCase);
+                    foreach (string k in Settings.AppModes.Keys) if (!names.ContainsKey(k)) names[k] = "(chưa mở)";
+                    foreach (var kv in names)
+                    {
+                        bool vi;
+                        string mode = Settings.AppModes.TryGetValue(kv.Key, out vi) ? (vi ? "Việt" : "Anh") : "";
+                        var it = new ListViewItem(new[] { kv.Key, kv.Value, mode });
+                        if (mode == "Anh") it.ForeColor = Theme.En;
+                        else if (mode == "Việt") it.ForeColor = Theme.Vi;
+                        if (!running.ContainsKey(kv.Key)) it.ForeColor = Theme.Muted;
+                        it.Selected = keep.Contains(kv.Key);
+                        list.Items.Add(it);
+                    }
+                    list.EndUpdate();
+                };
+
+                Action<bool?> apply = delegate(bool? vi)
+                {
+                    if (list.SelectedItems.Count == 0) { MessageBox.Show(f, "Chọn một phần mềm trong danh sách trước.", Installer.AppName); return; }
+                    foreach (ListViewItem it in list.SelectedItems) Settings.SetAppMode(it.Text, vi);
+                    changed = true;
+                    fill();
+                    RefreshAll();
+                };
+
+                int bw = S(93), by = S(384), gap = S(8);
+                var en = new FlatButton("Anh"); en.Bounds = new Rectangle(S(12), by, bw, S(36));
+                var vn = new FlatButton("Việt"); vn.Bounds = new Rectangle(S(12) + bw + gap, by, bw, S(36));
+                vn.Fill = Theme.Vi; vn.HoverFill = Color.FromArgb(185, 28, 28);
+                var rm = FlatButton.Secondary("Bỏ"); rm.Bounds = new Rectangle(S(12) + 2 * (bw + gap), by, bw, S(36));
+                var rf = FlatButton.Secondary("Làm mới"); rf.Bounds = new Rectangle(S(12) + 3 * (bw + gap), by, S(408) - (S(12) + 3 * (bw + gap)), S(36));
+                en.Click += delegate { apply(false); };
+                vn.Click += delegate { apply(true); };
+                rm.Click += delegate { apply(null); };
+                rf.Click += delegate { fill(); };
+                var close = FlatButton.Secondary("Đóng"); close.Bounds = new Rectangle(S(12), S(430), S(396), S(36));
+                close.Click += delegate { f.Close(); };
+                f.Controls.Add(tip); f.Controls.Add(list);
+                f.Controls.Add(en); f.Controls.Add(vn); f.Controls.Add(rm); f.Controls.Add(rf); f.Controls.Add(close);
+                fill();
+                f.ShowDialog(this);
+            }
+            if (changed) ShowToast("Đã lưu danh sách " + Settings.AppModes.Count + " phần mềm.");
         }
 
         static string AppsSummary()
