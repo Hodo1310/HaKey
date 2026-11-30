@@ -104,3 +104,7 @@ Chạy `build.cmd`. Script dùng trình biên dịch C# có sẵn trong Windows 
 | `tests\` | Kiểm thử lõi và giả lập bàn phím |
 | `tools\MakeIcon.cs` | Vẽ biểu tượng chương trình |
 | `docs\` | Ảnh chụp giao diện cho trang này |
+
+## Giấy phép
+
+HaKey phát hành theo giấy phép [MIT](LICENSE). Bạn được dùng, sửa và chia sẻ lại mã nguồn, kể cả cho việc thương mại, miễn là giữ lại dòng ghi tên tác giả và nội dung giấy phép.
