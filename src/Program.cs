@@ -28,7 +28,12 @@ namespace HaKey
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             bool tray = false, uninstall = false, install = false;
-            if (args.Length == 2 && args[0] == "--snap") { Settings.Load(); Theme.Init(); new AppCore(false, true).Snap(args[1]); return; }
+            // Chụp giao diện ra ảnh (cho README): dùng cấu hình mặc định, không đọc cấu hình riêng của máy
+            if (args.Length == 2 && args[0] == "--snap")
+            {
+                Settings.SetAppsText(Settings.DefaultAppModes); Settings.SetMacrosText(Settings.DefaultMacros);
+                Theme.Init(); new AppCore(false, true).Snap(args[1]); return;
+            }
             foreach (string a in args)
             {
                 if (a == "--tray") tray = true;

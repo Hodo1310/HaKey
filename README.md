@@ -2,36 +2,94 @@
 
 Bộ gõ tiếng Việt cho Windows. Gõ lẫn tiếng Anh trong câu tiếng Việt mà không phải tắt bộ gõ: gõ "meeting" vẫn ra meeting, gõ "tieengs" ra tiếng.
 
-**[Tải HaKey.exe bản mới nhất](https://github.com/Hodo1310/HaKey/releases/latest/download/HaKey.exe)**, mở lên rồi bấm Cài đặt.
+**[Tải HaKey.exe bản mới nhất](https://github.com/Hodo1310/HaKey/releases/latest/download/HaKey.exe)**, mở lên rồi bấm Cài đặt. Miễn phí, không quảng cáo, không cần quyền Admin.
+
+| Bộ gõ | Anh ↔ Việt | Gõ tắt | Cài đặt |
+|---|---|---|---|
+| ![Tab Bộ gõ](docs/bo-go.png) | ![Tab Anh ↔ Việt](docs/anh-viet.png) | ![Tab Gõ tắt](docs/go-tat.png) | ![Tab Cài đặt](docs/cai-dat.png) |
 
 ## Tính năng
 
-- Kiểu gõ Telex và VNI. Bảng mã Unicode, TCVN3 (ABC), VNI Windows, Unicode tổ hợp.
-- Tự nhận từ tiếng Anh và trả lại đúng phím đã gõ. Từ gõ kiểu nào cũng có nghĩa (max và mã, car và cả) thì bộ gõ xem từ đứng trước là Anh hay Việt. Chọn sai thì bấm vào từ đó trong tab Anh ↔ Việt, lần sau bộ gõ nhớ.
-- Nhớ Việt/Anh theo phần mềm: đổi chế độ bằng phím tắt trong phần mềm nào thì lần sau vào lại phần mềm đó bộ gõ tự chuyển. Muốn đặt trước cho game hay phần mềm nào thì mở nó lên, vào tab Cài đặt, bấm "Chọn phần mềm đang mở" rồi chọn Anh, Việt hoặc Game. Kiểu Game gõ tiếng Anh để bấm phím kĩ năng (WW không thành ư), bấm Enter mở khung chat thì gõ tiếng Việt, Enter gửi hoặc Esc thì về tiếng Anh. AutoCAD và cửa sổ lệnh mặc định gõ tiếng Anh, gõ lệnh không bị dính dấu.
-- Gõ tắt: `ko` ra "không", `hdd` (hđ) ra "hợp đồng". Tự thêm cụm của mình trong tab Gõ tắt.
-- Học theo bàn phím iPhone: tự viết hoa đầu câu, Backspace lùi phím vừa gõ (Đăng lùi thành Đang).
-- Chuyển mã clipboard giống UniKey: Ctrl+Shift+F9 chuyển ngay, Ctrl+Shift+F6 mở công cụ chuyển mã. Có đổi chữ HOA, thường, hoa đầu câu, hoa mỗi từ, bỏ dấu. Chữ viết tắt (UBND, TCVN) và tên riêng trong danh sách (Hà Nội, Sông Đà) được giữ nguyên.
-- Ctrl+Shift (hoặc Alt+Z) để đổi Việt và Anh.
+**Gõ tiếng Việt**
+- Kiểu gõ Telex và VNI. Bảng mã Unicode, TCVN3 (ABC), VNI Windows và Unicode tổ hợp.
+- Quy tắc chính tả đã đối chiếu với UniKey. Gõ d sau nguyên âm cũng ra đ như UniKey: `dodofng` ra đồng.
+- Đặt dấu kiểu cũ (hóa, thủy) hoặc kiểu mới (hoá, thuỷ).
+- Hai chữ gõ dính nhau vẫn tách đúng: `chuwxk` ra chữk, `luoonhieenr` ra luônhiển.
+- Chữ viết tắt có đ được giữ: `hdd` ra hđ, `cddt` ra cđt.
+- Số gõ dính sau chữ không làm mất dấu.
+
+**Tự nhận tiếng Anh**
+- Gõ từ tiếng Anh thì bộ gõ trả lại đúng phím đã gõ, không chèn dấu: meeting, file, test, user.
+- Từ gõ kiểu nào cũng có nghĩa (max và mã, car và cả) thì bộ gõ xem từ đứng trước là Anh hay Việt.
+- Bộ gõ chọn sai thì bấm vào từ đó trong tab Anh ↔ Việt, lần sau nó nhớ.
+
+**Học theo bàn phím iPhone**
+- Tự viết hoa chữ đầu câu, sau dấu chấm, chấm than, chấm hỏi và sau Enter.
+- Backspace lùi đúng phím vừa gõ: Đăng lùi một lần thành Đang.
+
+**Nhớ Việt hay Anh theo từng phần mềm**
+- Đổi chế độ bằng phím tắt trong phần mềm nào thì lần sau vào lại phần mềm đó bộ gõ tự chuyển.
+- AutoCAD, cmd, PowerShell và Windows Terminal mặc định gõ tiếng Anh, gõ lệnh không bị dính dấu.
+- Muốn đặt trước thì mở phần mềm lên, vào tab Cài đặt, bấm "Chọn phần mềm đang mở" rồi chọn Anh, Việt hoặc Game.
+
+**Gõ tắt**
+- `ko` ra không, `hdd` ra hợp đồng. Tự thêm cụm của mình trong tab Gõ tắt.
+- Viết hoa chữ đầu thì cụm thay cũng viết hoa: Ko ra Không, KO ra KHÔNG.
+
+**Chuyển mã clipboard như UniKey**
+- Ctrl+Shift+F9 chuyển ngay chữ đang có trong clipboard, Ctrl+Shift+F6 mở công cụ chuyển mã.
+- Đổi được chữ HOA, chữ thường, hoa đầu câu, hoa mỗi từ và bỏ dấu. Chữ viết tắt (UBND, TCVN) và tên riêng trong danh sách (Hà Nội, Sông Đà) được giữ nguyên.
+
+**Khác**
+- Ctrl+Shift hoặc Alt+Z để đổi giữa tiếng Việt và tiếng Anh.
 - Tự báo khi có bản mới, bấm một nút là tải và cài.
+
+## Dùng khi chơi game
+
+Trong game, các phím kĩ năng như W, Q, E, R dễ bị bộ gõ đổi thành chữ Việt, ví dụ bấm WW ra ư. Đặt game sang kiểu Game thì HaKey xử lý như sau:
+
+- Trong trận, HaKey gõ tiếng Anh nên phím kĩ năng đi thẳng vào game.
+- Bấm Enter mở khung chat thì tự chuyển sang tiếng Việt, chữ đầu tin nhắn tự viết hoa.
+- Bấm Enter gửi tin hoặc Esc đóng khung chat thì tự về tiếng Anh.
+- Trong game không hiện bảng báo đổi chế độ, để game toàn màn hình không bị thu nhỏ.
+
+Cách đặt, lấy League of Legends làm ví dụ:
+
+1. Vào một trận, kể cả trận tập luyện, rồi bấm Alt+Tab ra ngoài.
+2. Mở HaKey, vào tab Cài đặt, bấm "Chọn phần mềm đang mở".
+3. Chọn dòng `league of legends` rồi bấm nút Game.
+
+Màn hình sảnh chờ của LoL là một phần mềm khác (`leagueclientux`), phần đó để gõ tiếng Việt bình thường. Nếu bạn đóng khung chat bằng chuột thì HaKey không biết, lúc đó bấm Esc một lần là về tiếng Anh.
 
 ## Cài đặt
 
-Tải `HaKey.exe` ở mục [Releases](https://github.com/Hodo1310/HaKey/releases/latest), mở lên rồi bấm Cài đặt. Không cần quyền Admin, Windows 10 và 11 đã có sẵn .NET Framework 4.8 nên không phải cài thêm gì.
+Tải `HaKey.exe` ở mục [Releases](https://github.com/Hodo1310/HaKey/releases/latest), mở lên rồi bấm Cài đặt. Windows 10 và 11 đã có sẵn .NET Framework 4.8 nên không phải cài thêm gì.
 
-Chương trình được chép vào `%LOCALAPPDATA%\Programs\HaKey`, tự chạy khi bật máy và có mục gỡ trong Settings > Apps. Cấu hình lưu ở `%APPDATA%\HaKey`.
+HaKey được chép vào `%LOCALAPPDATA%\Programs\HaKey`, tự chạy khi bật máy và có mục gỡ trong Settings > Apps. Cấu hình lưu ở `%APPDATA%\HaKey`.
 
-Cài không hỏi gì (cho script cài nhiều máy):
+Cài không hỏi gì, dùng cho script cài nhiều máy:
 
 ```
 HaKey.exe --install
 ```
 
-Lần đầu mở trên máy lạ, Windows SmartScreen có thể cảnh báo vì file chưa ký số. Bấm "More info" rồi "Run anyway". Nên tắt UniKey, EVKey hay bộ gõ khác khi dùng HaKey để chữ không bị xử lý hai lần. Muốn gõ vào phần mềm chạy bằng quyền Admin thì mở HaKey bằng quyền Admin.
+## Hỏi đáp
+
+**Windows báo "Windows protected your PC" khi mở HaKey.exe?**
+File chưa ký số nên SmartScreen cảnh báo ở lần mở đầu trên máy lạ. Bấm "More info" rồi "Run anyway".
+
+**Có cần gỡ UniKey hay EVKey không?**
+Không cần gỡ, chỉ cần thoát bộ gõ đó khi dùng HaKey. Chạy hai bộ gõ cùng lúc thì chữ bị xử lý hai lần và ra sai dấu.
+
+**Không gõ được tiếng Việt trong một phần mềm?**
+Phần mềm chạy bằng quyền Admin thì HaKey cũng phải chạy bằng quyền Admin mới gõ vào được. Nếu phần mềm đó nằm trong danh sách gõ tiếng Anh thì vào tab Cài đặt, bấm "Chọn phần mềm đang mở" để đổi lại.
+
+**Ctrl+Shift+F9 không chuyển mã?**
+Phím này có thể đang bị UniKey hay phần mềm khác chiếm. Tab Chuyển mã sẽ báo khi bị chiếm, lúc đó dùng nút Chuyển mã clipboard ngay trong tab.
 
 ## Build từ mã nguồn
 
-Chạy `build.cmd`. Script dùng trình biên dịch C# có sẵn trong Windows (`csc.exe` của .NET Framework 4), chạy hết các bài kiểm thử rồi mới tạo `HaKey.exe`.
+Chạy `build.cmd`. Script dùng trình biên dịch C# có sẵn trong Windows (`csc.exe` của .NET Framework 4), chạy hết các bài kiểm thử rồi mới tạo `HaKey.exe`. Chạy `HaKey.exe --snap <thư mục>` để chụp các tab ra ảnh bằng cấu hình mặc định.
 
 | Thư mục | Nội dung |
 |---|---|
@@ -39,9 +97,10 @@ Chạy `build.cmd`. Script dùng trình biên dịch C# có sẵn trong Windows 
 | `src\Lang.cs` | Quyết định từ vừa gõ là tiếng Anh hay tiếng Việt |
 | `src\Charset.cs` | Các bảng mã và chuyển mã |
 | `src\TextCase.cs` | Đổi chữ hoa, thường, giữ tên riêng |
-| `src\Input.cs` | Bắt phím toàn hệ thống trên luồng riêng, gõ tắt, nhớ theo phần mềm |
+| `src\Input.cs` | Bắt phím toàn hệ thống trên luồng riêng, gõ tắt, nhớ theo phần mềm, kiểu Game |
 | `src\Updater.cs` | Kiểm tra và tải bản mới từ GitHub Releases |
 | `src\MainForm.cs`, `src\Controls.cs` | Giao diện |
 | `src\Installer.cs` | Cài, gỡ, lối tắt, tự khởi động |
 | `tests\` | Kiểm thử lõi và giả lập bàn phím |
 | `tools\MakeIcon.cs` | Vẽ biểu tượng chương trình |
+| `docs\` | Ảnh chụp giao diện cho trang này |
