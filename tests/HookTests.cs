@@ -30,11 +30,11 @@ static class HookTests
         }
     }
 
-    static bool undo = true;
+    static bool undo = true, macros = false;
 
     static string Run(string keys, InputMethod m, Charset cs)
     {
-        Settings.Method = m; Settings.Charset = cs; Settings.Enabled = true; Settings.AutoEnglish = true; Settings.ModernTone = false; Settings.AutoCap = true; Settings.UndoBackspace = undo;
+        Settings.Method = m; Settings.Charset = cs; Settings.Enabled = true; Settings.AutoEnglish = true; Settings.ModernTone = false; Settings.AutoCap = true; Settings.UndoBackspace = undo; Settings.MacroEnabled = macros;
         var t = new Typer();
         screen.Length = 0;
         for (int i = 0; i < keys.Length; i++)
@@ -107,6 +107,22 @@ static class HookTests
         Eq("nguowif Vieejt ", "người Việt ", InputMethod.Telex, Charset.VNIWin);
         Eq("nguowif Vieejt ", "người Việt ", InputMethod.Telex, Charset.UnicodeCompound);
         Eq("Vie65t Nam d9i ho5c ", "Việt Nam đi học ", InputMethod.VNI);
+        // Gõ tắt
+        Settings.SetMacrosText(Settings.DefaultMacros);
+        macros = true;
+        Eq("ko bieets ", "không biết ");
+        Eq("xong. ko sao ", "xong. Không sao ");
+        Eq("KO ", "KHÔNG ");
+        Eq("kys hdd vowis cddt. ", "ký hợp đồng với chủ đầu tư. ");
+        Eq("ko<o ", "không ");
+        macros = false;
+        Eq("ko bieets ", "ko biết ");
+        // Danh sách phần mềm
+        Settings.SetAppsText("# ghi chú\nacad = Anh\nZalo.exe = Việt\nexcel=English");
+        bool v1, v2, v3;
+        if (Settings.AppModes.TryGetValue("acad", out v1) && !v1 && Settings.AppModes.TryGetValue("zalo", out v2) && v2
+            && Settings.AppModes.TryGetValue("EXCEL", out v3) && !v3 && Settings.AppModes.Count == 3) pass++;
+        else { fail++; Console.WriteLine("SAI  đọc danh sách phần mềm"); }
         Console.WriteLine("Giả lập phím: đạt " + pass + "/" + (pass + fail));
         return fail == 0 ? 0 : 1;
     }

@@ -31,7 +31,13 @@ namespace HaKey
         Label installStatus, footerText, toast;
         FlatButton installBtn, uninstallBtn, footerBtn;
 
-        readonly Timer saveTimer = new Timer(), toastTimer = new Timer();
+        readonly Timer saveTimer = new Timer(), toastTimer = new Timer(), macroTimer = new Timer();
+        // Gõ tắt, phần mềm, cập nhật
+        ToggleSwitch tPerApp, tAutoUpdate, tMacro;
+        Label appsSummary, updateStatus;
+        FlatButton updateBtn;
+        TextBox macroBox;
+        public const int PageTyping = 0, PageAuto = 1, PageMacro = 2, PageConvert = 3, PageSettings = 4;
         bool loading;
 
         const int HK_CONVERT = 1, HK_TOOL = 2;
@@ -57,6 +63,7 @@ namespace HaKey
             BuildTabs();
             pages.Add(BuildTypingPage());
             pages.Add(BuildAutoPage());
+            pages.Add(BuildMacroPage());
             pages.Add(BuildConvertPage());
             pages.Add(BuildSettingsPage());
             BuildFooter();
@@ -96,7 +103,7 @@ namespace HaKey
             {
                 int id = m.WParam.ToInt32();
                 if (id == HK_CONVERT) core.ConvertClipboardNow();
-                else if (id == HK_TOOL) { ShowMain(); ShowPage(2); }
+                else if (id == HK_TOOL) { ShowMain(); ShowPage(PageConvert); }
                 return;
             }
             base.WndProc(ref m);
@@ -104,7 +111,7 @@ namespace HaKey
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
-            if (e.CloseReason == CloseReason.UserClosing && !core.Exiting) { e.Cancel = true; Hide(); SaveListsFromBoxes(); }
+            if (e.CloseReason == CloseReason.UserClosing && !core.Exiting) { e.Cancel = true; Hide(); SaveListsFromBoxes(); SaveMacrosFromBox(); }
             base.OnFormClosing(e);
         }
 
@@ -199,7 +206,7 @@ namespace HaKey
 
         void BuildTabs()
         {
-            tabs = Put(this, new Pills("Bộ gõ", "Anh ↔ Việt", "Chuyển mã", "Cài đặt"), 16, 68, W - 32, 36);
+            tabs = Put(this, new Pills("Bộ gõ", "Anh ↔ Việt", "Gõ tắt", "Chuyển mã", "Cài đặt"), 16, 68, W - 32, 36);
             tabs.Font = Theme.Font(9.5f); tabs.BoldFont = Theme.Font(9.5f, FontStyle.Bold);
             tabs.BackColor = Theme.Bg;
             tabs.Changed += delegate { ShowPage(tabs.Selected); };
@@ -242,7 +249,7 @@ namespace HaKey
 
             Card c2 = NewCard(page, 16, 212, W - 32, 104);
             Lbl(c2, "Chuyển mã clipboard", 16, 9, 220, 22, Theme.Font(10f, FontStyle.Bold), Theme.Text);
-            Link(c2, "Tuỳ chỉnh ›", W - 32 - 16 - 100, 10, 100, 20, delegate { ShowPage(2); }).TextAlign = ContentAlignment.TopRight;
+            Link(c2, "Tuỳ chỉnh ›", W - 32 - 16 - 100, 10, 100, 20, delegate { ShowPage(PageConvert); }).TextAlign = ContentAlignment.TopRight;
             clipSummary = Lbl(c2, "", 16, 38, 230, 22, Theme.Font(10f, FontStyle.Bold), Theme.Primary);
             Lbl(c2, "Ctrl+C  →  Ctrl+Shift+F9  →  Ctrl+V", 16, 62, 236, 36, Theme.Font(8.5f), Theme.Muted);
             var go = Put(c2, new FlatButton("Chuyển ngay"), W - 32 - 16 - 140, 42, 140, 40);
@@ -417,24 +424,131 @@ namespace HaKey
             hotkey = Put(c0, new Pills("Ctrl + Shift", "Alt + Z"), W - 32 - 16 - 200, 96, 200, 32);
             hotkey.Changed += delegate { if (loading) return; Settings.HotkeyAltZ = hotkey.Selected == 1; Changed(); };
 
-            Card c1 = NewCard(page, 16, 152, W - 32, 132);
-            Lbl(c1, "Cài vào máy", 16, 9, 200, 22, Theme.Font(10f, FontStyle.Bold), Theme.Text);
-            installStatus = Lbl(c1, "", 16, 34, W - 64, 44, Theme.Font(9f), Theme.Muted);
-            installBtn = Put(c1, new FlatButton("Cài đặt"), 16, 82, 190, 38);
-            installBtn.Click += delegate { core.InstallAndRestart(); };
-            uninstallBtn = Put(c1, FlatButton.Secondary("Gỡ cài đặt"), 222, 82, 190, 38);
-            uninstallBtn.Click += delegate { core.UninstallAndExit(); };
+            // Nhớ Việt/Anh theo phần mềm
+            Card c1 = NewCard(page, 16, 152, W - 32, 118);
+            Lbl(c1, "Nhớ Việt/Anh theo phần mềm", 16, 9, 300, 22, Theme.Font(10f, FontStyle.Bold), Theme.Text);
+            tPerApp = Put(c1, new ToggleSwitch(), W - 32 - 16 - 44, 9, 44, 24);
+            tPerApp.Changed += delegate { Settings.PerApp = tPerApp.Checked; Changed(); };
+            Lbl(c1, "Đổi Việt/Anh bằng phím tắt trong phần mềm nào, lần sau vào lại phần mềm đó bộ gõ tự chuyển theo.",
+                16, 36, W - 64, 40, Theme.Font(8.5f), Theme.Muted);
+            appsSummary = Lbl(c1, "", 16, 88, W - 64 - 110, 22, Theme.Font(8.5f), Theme.Text);
+            Link(c1, "Sửa danh sách ›", W - 32 - 16 - 110, 90, 110, 20, delegate { EditApps(); }).TextAlign = ContentAlignment.TopRight;
 
-            Card c2 = NewCard(page, 16, 296, W - 32, 178);
-            Lbl(c2, "Phím tắt và lưu ý", 16, 9, 200, 22, Theme.Font(10f, FontStyle.Bold), Theme.Text);
-            Lbl(c2,
-                "•  Ctrl+Shift: đổi Việt / Anh.  Ctrl+Shift+F9: chuyển mã clipboard.  Ctrl+Shift+F6: mở công cụ chuyển mã.\n" +
-                "•  Mang sang máy khác: chép HaKey.exe, mở lên, bấm Cài đặt. Không cần quyền Admin.\n" +
-                "•  Máy lạ có thể hiện SmartScreen: bấm \"More info\" rồi \"Run anyway\".\n" +
-                "•  Gõ vào phần mềm chạy quyền Admin thì mở bộ gõ bằng quyền Admin.",
-                16, 34, W - 64, 118, Theme.Font(8.5f), Theme.Text);
-            Lbl(c2, "Phiên bản " + Installer.Version + "  ·  Cấu hình ở %APPDATA%\\HaKey", 16, 152, W - 64, 20, Theme.Font(8.5f), Theme.Muted);
+            // Cài đặt, gỡ, cập nhật
+            Card c2 = NewCard(page, 16, 282, W - 32, 192);
+            Lbl(c2, "Cài vào máy", 16, 9, 200, 22, Theme.Font(10f, FontStyle.Bold), Theme.Text);
+            Lbl(c2, "Phiên bản " + Installer.Version, 200, 11, W - 248, 20, Theme.Font(8.5f), Theme.Muted).TextAlign = ContentAlignment.TopRight;
+            installStatus = Lbl(c2, "", 16, 34, W - 64, 40, Theme.Font(8.5f), Theme.Muted);
+            installBtn = Put(c2, new FlatButton("Cài đặt"), 16, 76, 190, 36);
+            installBtn.Click += delegate { core.InstallAndRestart(); };
+            uninstallBtn = Put(c2, FlatButton.Secondary("Gỡ cài đặt"), 222, 76, 190, 36);
+            uninstallBtn.Click += delegate { core.UninstallAndExit(); };
+            updateBtn = Put(c2, FlatButton.Secondary("Kiểm tra bản mới"), 16, 124, 190, 34);
+            updateBtn.Click += delegate
+            {
+                if (core.PendingUpdate != null) core.InstallUpdate();
+                else { updateStatus.Text = "Đang kiểm tra..."; core.CheckUpdate(true); }
+            };
+            Lbl(c2, "Tự báo bản mới", 222, 124, 130, 34, Theme.Font(9f, FontStyle.Bold), Theme.Text).TextAlign = ContentAlignment.MiddleLeft;
+            tAutoUpdate = Put(c2, new ToggleSwitch(), W - 32 - 16 - 44, 129, 44, 24);
+            tAutoUpdate.Changed += delegate { Settings.AutoUpdate = tAutoUpdate.Checked; Changed(); };
+            updateStatus = Lbl(c2, "", 16, 162, W - 64, 24, Theme.Font(8.5f), Theme.Muted);
             return page;
+        }
+
+        /// Đã kiểm tra bản mới: hiện kết quả ở tab Cài đặt.
+        public void SetUpdateStatus(UpdateInfo info, string message, bool manual)
+        {
+            if (info != null)
+            {
+                updateBtn.Text = "Cập nhật lên " + info.Version;
+                updateBtn.Fill = Theme.Primary; updateBtn.HoverFill = Theme.PrimaryHover; updateBtn.Fore = Color.White; updateBtn.Outline = Color.Empty;
+                updateStatus.Text = message ?? ("Có bản " + info.Version + " mới. Bấm nút bên trên để tải và cài.");
+                updateStatus.ForeColor = Theme.Green;
+            }
+            else if (manual)
+            {
+                updateStatus.Text = message == null ? "Bạn đang dùng bản mới nhất (" + Installer.Version + ")." : "Không kiểm tra được: " + message;
+                updateStatus.ForeColor = message == null ? Theme.Green : Theme.Vi;
+            }
+            updateBtn.Invalidate();
+        }
+
+        // ----- Trang Gõ tắt -----
+        Panel BuildMacroPage()
+        {
+            Panel page = NewPage();
+            Card c1 = NewCard(page, 16, 0, W - 32, 100);
+            Lbl(c1, "Gõ tắt", 16, 10, 200, 24, Theme.Font(10.5f, FontStyle.Bold), Theme.Text);
+            tMacro = Put(c1, new ToggleSwitch(), W - 32 - 16 - 44, 10, 44, 24);
+            tMacro.Changed += delegate { Settings.MacroEnabled = tMacro.Checked; Changed(); };
+            Lbl(c1, "Gõ cụm bên trái rồi bấm cách hoặc dấu câu, bộ gõ thay bằng cụm bên phải. " +
+                    "Viết hoa chữ đầu thì cụm thay cũng viết hoa: Ko → Không, KO → KHÔNG.", 16, 38, W - 64, 56, Theme.Font(8.5f), Theme.Muted);
+
+            Card c2 = NewCard(page, 16, 112, W - 32, 362);
+            Lbl(c2, "Mỗi dòng một cụm:  ko = không", 16, 9, 260, 22, Theme.Font(9.5f, FontStyle.Bold), Theme.Text);
+            var reset = Put(c2, FlatButton.Secondary("Về mặc định"), W - 32 - 16 - 110, 5, 110, 28);
+            reset.Font = Theme.Font(9f, FontStyle.Bold);
+            reset.Click += delegate { macroBox.Text = Settings.DefaultMacros.Replace("\n", Environment.NewLine); };
+            macroBox = Field(c2, 16, 40, W - 64, 312, true);
+            macroBox.ScrollBars = ScrollBars.Vertical;
+            macroBox.TextChanged += delegate { if (!loading) { macroTimer.Stop(); macroTimer.Start(); } };
+            macroTimer.Interval = 700;
+            macroTimer.Tick += delegate { macroTimer.Stop(); SaveMacrosFromBox(); };
+            return page;
+        }
+
+        void SaveMacrosFromBox()
+        {
+            if (macroBox == null) return;
+            Settings.SetMacrosText(macroBox.Text);
+            Settings.SaveMacros();
+        }
+
+        /// Hộp sửa danh sách dạng văn bản, dùng cho danh sách phần mềm.
+        string EditText(string title, string tip, string text, string defaults)
+        {
+            using (var f = new Form())
+            {
+                f.Text = title;
+                f.FormBorderStyle = FormBorderStyle.FixedDialog; f.MinimizeBox = false; f.MaximizeBox = false;
+                f.StartPosition = FormStartPosition.CenterParent; f.ShowInTaskbar = false;
+                f.ClientSize = new Size(S(380), S(460)); f.BackColor = Theme.Bg; f.Font = Theme.Font(9.5f);
+                var tipLbl = new Label();
+                tipLbl.Text = tip; tipLbl.Bounds = new Rectangle(S(12), S(10), S(356), S(54)); tipLbl.ForeColor = Theme.Muted;
+                var box = new TextBox();
+                box.Multiline = true; box.ScrollBars = ScrollBars.Vertical; box.AcceptsReturn = true; box.Font = Theme.Font(10f);
+                box.Bounds = new Rectangle(S(12), S(68), S(356), S(332));
+                box.Text = text.Replace("\r", "").Replace("\n", Environment.NewLine);
+                var save = new FlatButton("Lưu"); save.Bounds = new Rectangle(S(12), S(410), S(170), S(38));
+                var reset = FlatButton.Secondary("Về mặc định"); reset.Bounds = new Rectangle(S(198), S(410), S(170), S(38));
+                save.Click += delegate { f.DialogResult = DialogResult.OK; };
+                reset.Click += delegate { box.Text = defaults.Replace("\n", Environment.NewLine); };
+                f.Controls.Add(tipLbl); f.Controls.Add(box); f.Controls.Add(save); f.Controls.Add(reset);
+                return f.ShowDialog(this) == DialogResult.OK ? box.Text : null;
+            }
+        }
+
+        void EditApps()
+        {
+            string t = EditText("Việt/Anh theo phần mềm",
+                "Mỗi dòng: tên phần mềm = Anh hoặc Việt. Tên phần mềm là tên file chạy, không cần .exe " +
+                "(acad là AutoCAD, winword là Word, excel, zalo...).",
+                Settings.AppsText, Settings.DefaultAppModes);
+            if (t == null) return;
+            Settings.SetAppsText(t);
+            Settings.SaveApps();
+            RefreshAll();
+            ShowToast("Đã lưu danh sách " + Settings.AppModes.Count + " phần mềm.");
+        }
+
+        static string AppsSummary()
+        {
+            var en = new List<string>(); var vi = new List<string>();
+            foreach (var kv in Settings.AppModes) (kv.Value ? vi : en).Add(kv.Key);
+            string s = "Anh: " + (en.Count == 0 ? "(không có)" : string.Join(", ", en.ToArray()));
+            if (vi.Count > 0) s += "   Việt: " + string.Join(", ", vi.ToArray());
+            return s;
         }
 
         void SettingRow(Card c, int y, string title)
@@ -507,6 +621,11 @@ namespace HaKey
             tOsd.Checked = Settings.ShowOsd;
             tCap.Checked = Settings.AutoCap;
             tUndo.Checked = Settings.UndoBackspace;
+            tPerApp.Checked = Settings.PerApp;
+            tAutoUpdate.Checked = Settings.AutoUpdate;
+            tMacro.Checked = Settings.MacroEnabled;
+            appsSummary.Text = AppsSummary();
+            if (!macroBox.Focused) macroBox.Text = Settings.MacrosText.Replace("\r", "").Replace("\n", Environment.NewLine);
             tAuto.Checked = Settings.AutoEnglish;
 
             convFrom.Selected = Settings.ConvFrom;

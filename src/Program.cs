@@ -9,8 +9,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("HaKey")]
 [assembly: AssemblyProduct("HaKey")]
 [assembly: AssemblyDescription("Bộ gõ tiếng Việt tự nhận tiếng Anh")]
-[assembly: AssemblyVersion("1.3.0.0")]
-[assembly: AssemblyFileVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
 
 namespace HaKey
 {
@@ -103,7 +103,7 @@ namespace HaKey
             form.StartPosition = FormStartPosition.Manual;
             form.Location = new Point(-4000, -4000);
             form.Show();
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 5; i++)
             {
                 form.ShowPage(i);
                 Application.DoEvents();
@@ -141,6 +141,25 @@ namespace HaKey
                 }
                 catch { }
             };
+            // Đổi Việt/Anh bằng phím tắt trong một phần mềm → nhớ cho phần mềm đó
+            Typer.AppLearned += delegate(string app, bool vi)
+            {
+                try { form.BeginInvoke((MethodInvoker)delegate { Settings.RememberApp(app, vi); form.RefreshAll(); }); } catch { }
+            };
+            // Chuyển sang phần mềm đã nhớ → bộ gõ tự đổi chế độ
+            Typer.AppSwitched += delegate
+            {
+                try
+                {
+                    form.BeginInvoke((MethodInvoker)delegate
+                    {
+                        RefreshTray();
+                        form.RefreshAll();
+                        if (Settings.ShowOsd) osd.Flash(Settings.Enabled ? "Tiếng Việt" : "English", Settings.Enabled ? Theme.Vi : Theme.En, 700);
+                    });
+                }
+                catch { }
+            };
             RefreshTray();
             tray.Visible = true;
             Typer.Install();
@@ -149,7 +168,71 @@ namespace HaKey
             t.IsBackground = true;
             t.Start();
 
+            tray.BalloonTipClicked += delegate { if (PendingUpdate != null) { form.ShowMain(); form.ShowPage(HaKey.MainForm.PageSettings); } };
+            CleanUpdateTemp();
+            if (Settings.AutoUpdate)
+            {
+                updateTimer.Interval = 20000;   // kiểm tra lần đầu sau 20 giây, sau đó mỗi ngày một lần
+                updateTimer.Tick += delegate { updateTimer.Interval = 24 * 3600 * 1000; CheckUpdate(false); };
+                updateTimer.Start();
+            }
+
             if (showWindow) form.ShowMain();
+        }
+
+        // ---------- Cập nhật từ GitHub ----------
+        readonly System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer();
+        public UpdateInfo PendingUpdate;
+
+        /// manual: người dùng bấm "Kiểm tra bản mới" (báo cả khi đang là bản mới nhất hoặc lỗi mạng).
+        public void CheckUpdate(bool manual)
+        {
+            if (!manual && !Settings.AutoUpdate) return;
+            var th = new Thread(delegate()
+            {
+                string err;
+                UpdateInfo info = Updater.CheckNewer(out err);
+                try
+                {
+                    form.BeginInvoke((MethodInvoker)delegate
+                    {
+                        PendingUpdate = info;
+                        form.SetUpdateStatus(info, manual ? err : null, manual);
+                        if (info != null && !manual) Notify("Có bản " + Installer.AppName + " " + info.Version + " mới. Bấm vào đây để cập nhật.");
+                    });
+                }
+                catch { }
+            });
+            th.IsBackground = true;
+            th.Start();
+        }
+
+        public void InstallUpdate()
+        {
+            if (PendingUpdate == null) return;
+            try
+            {
+                form.SetUpdateStatus(PendingUpdate, "Đang tải bản " + PendingUpdate.Version + "...", true);
+                Application.DoEvents();
+                Updater.DownloadAndInstall(PendingUpdate);   // bản mới sẽ bảo bản này thoát rồi cài đè
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(form, "Không tải được bản mới: " + ex.Message + "\n\nCó thể tải tay ở trang " + Updater.ReleasesPage,
+                    Installer.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        /// Xoá file tải về ở lần cập nhật trước (trừ khi đang chạy chính file đó).
+        static void CleanUpdateTemp()
+        {
+            try
+            {
+                string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "HaKey-update");
+                if (System.IO.Directory.Exists(dir) && !Installer.CurrentExe.StartsWith(dir, StringComparison.OrdinalIgnoreCase))
+                    System.IO.Directory.Delete(dir, true);
+            }
+            catch { }
         }
 
         void WaitSignals()
@@ -210,7 +293,7 @@ namespace HaKey
             var quick = Item("Chuyển mã clipboard", delegate { ConvertClipboardNow(); });
             quick.ShortcutKeyDisplayString = "Ctrl+Shift+F9";
             quick.Font = Theme.Font(9.5f, FontStyle.Bold);
-            var tool = Item("Công cụ chuyển mã...", delegate { form.ShowMain(); form.ShowPage(2); });
+            var tool = Item("Công cụ chuyển mã...", delegate { form.ShowMain(); form.ShowPage(HaKey.MainForm.PageConvert); });
             tool.ShortcutKeyDisplayString = "Ctrl+Shift+F6";
             menu.Items.Add(miEnabled);
             menu.Items.Add(new ToolStripSeparator());

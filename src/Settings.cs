@@ -24,6 +24,21 @@ namespace HaKey
         public static int ConvCase = 0;        // 0 giữ nguyên, 1 HOA, 2 thường, 3 hoa đầu câu, 4 Hoa Mỗi Từ
         public static bool ConvKeepNames = true;
         public static bool ConvNoMarks = false;
+        // Nhớ Việt/Anh theo phần mềm, gõ tắt, tự báo bản mới
+        public static bool PerApp = true;
+        public static bool MacroEnabled = true;
+        public static bool AutoUpdate = true;
+        /// Tên tiến trình (viết thường) → true: gõ tiếng Việt, false: tiếng Anh. Thay cả bảng khi sửa (an toàn với luồng bắt phím).
+        public static volatile Dictionary<string, bool> AppModes = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        /// Gõ tắt: cụm gõ (viết thường) → cụm thay.
+        public static volatile Dictionary<string, string> Macros = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        public static readonly string DefaultAppModes =
+            "# Mỗi dòng: tên phần mềm = Anh hoặc Việt. Tên phần mềm là tên file chạy, không cần .exe\n" +
+            "acad = Anh\ncmd = Anh\npowershell = Anh\npwsh = Anh\nwindowsterminal = Anh";
+        public static readonly string DefaultMacros =
+            "# Mỗi dòng: cụm gõ tắt = cụm thay. Gõ cụm bên trái rồi bấm cách hoặc dấu câu.\n" +
+            "ko = không\nhđ = hợp đồng\ncđt = chủ đầu tư";
 
         public static string Dir
         {
@@ -33,6 +48,79 @@ namespace HaKey
         static string EnFile { get { return Path.Combine(Dir, "luon-tieng-anh.txt"); } }
         static string ViFile { get { return Path.Combine(Dir, "luon-tieng-viet.txt"); } }
         static string NamesFile { get { return Path.Combine(Dir, "ten-rieng.txt"); } }
+        static string AppsFile { get { return Path.Combine(Dir, "phan-mem.txt"); } }
+        static string MacrosFile { get { return Path.Combine(Dir, "go-tat.txt"); } }
+
+        /// Đọc các dòng "trái = phải" (bỏ dòng trống và dòng bắt đầu bằng #).
+        public static List<KeyValuePair<string, string>> ParsePairs(string text)
+        {
+            var list = new List<KeyValuePair<string, string>>();
+            foreach (string raw in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string line = raw.Trim();
+                if (line.Length == 0 || line.StartsWith("#")) continue;
+                int eq = line.IndexOf('=');
+                if (eq <= 0) continue;
+                string k = line.Substring(0, eq).Trim(), v = line.Substring(eq + 1).Trim();
+                if (k.Length > 0 && v.Length > 0) list.Add(new KeyValuePair<string, string>(k, v));
+            }
+            return list;
+        }
+
+        public static string AppsText = DefaultAppModes, MacrosText = DefaultMacros;
+
+        public static void SetAppsText(string text)
+        {
+            AppsText = text.Replace("\r", "");
+            var d = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in ParsePairs(text))
+            {
+                string name = kv.Key.ToLowerInvariant();
+                if (name.EndsWith(".exe")) name = name.Substring(0, name.Length - 4);
+                string v = kv.Value.ToLowerInvariant();
+                d[name] = !(v.StartsWith("a") || v.StartsWith("e"));   // "Anh"/"English" là tiếng Anh, còn lại là Việt
+            }
+            AppModes = d;
+        }
+
+        public static void SetMacrosText(string text)
+        {
+            MacrosText = text.Replace("\r", "");
+            var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in ParsePairs(text)) d[kv.Key.ToLowerInvariant()] = kv.Value;
+            Macros = d;
+        }
+
+        /// Ghi nhớ chế độ của một phần mềm (khi người dùng đổi Việt/Anh bằng phím tắt trong phần mềm đó).
+        public static void RememberApp(string app, bool vi)
+        {
+            var lines = new List<string>(AppsText.Split('\n'));
+            string val = app + " = " + (vi ? "Việt" : "Anh");
+            bool found = false;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                string l = lines[i].Trim();
+                int eq = l.IndexOf('=');
+                if (!l.StartsWith("#") && eq > 0 && string.Equals(l.Substring(0, eq).Trim(), app, StringComparison.OrdinalIgnoreCase)) { lines[i] = val; found = true; }
+            }
+            if (!found) lines.Add(val);
+            SetAppsText(string.Join("\n", lines.ToArray()).Trim());
+            SaveApps();
+        }
+
+        static string LoadTextFile(string path, string def)
+        {
+            try { if (File.Exists(path)) return File.ReadAllText(path, Encoding.UTF8).Replace("\r", ""); } catch { }
+            return def;
+        }
+
+        static void SaveTextFile(string path, string text)
+        {
+            try { Directory.CreateDirectory(Dir); File.WriteAllText(path, text.Replace("\r", "").Replace("\n", "\r\n"), new UTF8Encoding(false)); } catch { }
+        }
+
+        public static void SaveApps() { SaveTextFile(AppsFile, AppsText); }
+        public static void SaveMacros() { SaveTextFile(MacrosFile, MacrosText); }
 
         /// Bản mang tên cũ lưu cấu hình ở %APPDATA%\<tên cũ>: chép sang thư mục mới một lần, rồi xoá thư mục cũ.
         static void MigrateFromOldName()
@@ -85,12 +173,17 @@ namespace HaKey
                             case "conv_case": ConvCase = Math.Max(0, Math.Min(4, n)); break;
                             case "conv_keepnames": ConvKeepNames = b; break;
                             case "conv_nomarks": ConvNoMarks = b; break;
+                            case "per_app": PerApp = b; break;
+                            case "macro": MacroEnabled = b; break;
+                            case "auto_update": AutoUpdate = b; break;
                         }
                     }
                 }
                 LoadList(EnFile, Lang.UserEn);
                 LoadList(ViFile, Lang.UserVi);
                 LoadNames();
+                SetAppsText(LoadTextFile(AppsFile, DefaultAppModes));
+                SetMacrosText(LoadTextFile(MacrosFile, DefaultMacros));
             }
             catch { }
         }
@@ -159,6 +252,9 @@ namespace HaKey
                 sb.AppendLine("conv_case=" + ConvCase);
                 sb.AppendLine("conv_nomarks=" + B(ConvNoMarks));
                 sb.AppendLine("conv_keepnames=" + B(ConvKeepNames));
+                sb.AppendLine("per_app=" + B(PerApp));
+                sb.AppendLine("macro=" + B(MacroEnabled));
+                sb.AppendLine("auto_update=" + B(AutoUpdate));
                 File.WriteAllText(ConfigFile, sb.ToString(), new UTF8Encoding(false));
             }
             catch { }

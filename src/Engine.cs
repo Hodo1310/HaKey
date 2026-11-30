@@ -35,8 +35,22 @@ namespace HaKey
             "ua", "ưa", "uơ", "oa", "oe", "uê", "uy", "iêu", "yêu", "oai", "oay", "oao", "oeo", "uây",
             "uôi", "ươi", "ươu", "uya", "uyu" };
         // Vần có phụ âm cuối
-        static readonly string[] ClosedNuclei = { "a", "ă", "â", "e", "ê", "i", "o", "ô", "ơ", "u", "ư",
+        static readonly string[] ClosedNuclei = { "a", "ă", "â", "e", "ê", "i", "o", "ô", "ơ", "u", "ư", "y",
             "oa", "oă", "oe", "uâ", "uê", "uy", "iê", "yê", "uô", "ươ", "uyê", "oo" };
+
+        // Vần nào ghép được với âm cuối nào (đối chiếu với bảng của UniKey). "ing", "ơc", "ưp" không có trong tiếng Việt.
+        static readonly Dictionary<string, string> VCPairs = new Dictionary<string, string>
+        {
+            { "a", "c ch m n ng nh p t" }, { "â", "c m n ng p t" }, { "ă", "c m n ng p t" },
+            { "e", "c ch m n ng nh p t" }, { "ê", "c ch m n nh p t" }, { "i", "c ch m n nh p t" },
+            { "o", "c m n ng p t" }, { "ô", "c m n ng p t" }, { "ơ", "m n p t" },
+            { "u", "c m n ng p t" }, { "ư", "c m n ng t" }, { "y", "t" },
+            { "iê", "c m n ng p t" }, { "yê", "m n ng t" }, { "oa", "c ch m n ng nh p t" },
+            { "oă", "c m n ng t" }, { "oe", "n t" }, { "uâ", "n ng t" }, { "uê", "c ch n nh" },
+            { "uô", "c m n ng t" }, { "ươ", "c m n ng p t" }, { "uy", "c ch n nh p t" },
+            { "uyê", "n t" }, { "oo", "c ng" } };
+        static readonly Dictionary<string, HashSet<string>> VCExact = new Dictionary<string, HashSet<string>>();
+        static readonly Dictionary<string, HashSet<string>> VCBase = new Dictionary<string, HashSet<string>>();
 
         static readonly HashSet<string> InitialSet = new HashSet<string>(Initials);
         static readonly HashSet<string> FinalSet = new HashSet<string>(Finals);
@@ -51,6 +65,55 @@ namespace HaKey
                 for (int t = 0; t < 6; t++) FormOf[Forms[i][t]] = i * 8 + t;
             foreach (string n in OpenNuclei) { string b = BaseOf(n); if (!AllBase.Contains(b)) AllBase.Add(b); }
             foreach (string n in ClosedNuclei) { string b = BaseOf(n); ClosedBase.Add(b); if (!AllBase.Contains(b)) AllBase.Add(b); }
+            foreach (var kv in VCPairs)
+            {
+                var finals = new HashSet<string>(kv.Value.Split(' '));
+                VCExact[kv.Key] = finals;
+                string b = BaseOf(kv.Key);
+                HashSet<string> set;
+                if (!VCBase.TryGetValue(b, out set)) VCBase[b] = set = new HashSet<string>();
+                set.UnionWith(finals);
+            }
+        }
+
+        /// Cụm nguyên âm (có dấu phụ) có thể là phần đầu của một vần tiếng Việt không: "uô" có (uôn), "ôe" không.
+        public static bool IsNucleusPrefix(string vow)
+        {
+            foreach (string n in OpenNuclei) if (n.StartsWith(vow, StringComparison.Ordinal)) return true;
+            foreach (string n in ClosedNuclei) if (n.StartsWith(vow, StringComparison.Ordinal)) return true;
+            return false;
+        }
+
+        /// Quy tắc chính tả phụ âm đầu: k, gh, ngh đứng trước e ê i y; c, g, ng thì không.
+        static bool OkInitialBeforeVowel(string cons, string vow)
+        {
+            if (vow.Length == 0) return true;
+            char f;
+            int m, t; bool up;
+            Decompose(vow[0], out f, out m, out t, out up);
+            bool front = f == 'e' || f == 'i' || f == 'y';   // e, ê, i, y
+            switch (cons)
+            {
+                case "k": return front;
+                case "gh": case "ngh": return f == 'e' || f == 'i';
+                case "c": return !front;
+                case "ng": return !(f == 'e' || f == 'i');
+                case "g": return f != 'e';
+            }
+            return true;
+        }
+
+        /// Vần + âm cuối có ghép được không. exact = so cả dấu phụ (ê, ơ...), không thì so theo chữ gốc (khi đang gõ dở).
+        static bool OkVowelFinal(string cons, string vow, string fin, bool exact)
+        {
+            // Ngoại lệ UniKey: quynh, quỳnh (qu + y + n/nh); giêng, giếng (gi + ê + ng)
+            if (cons == "qu" && BaseOf(vow) == "y" && (fin == "n" || fin == "nh")) return true;
+            if (cons == "gi" && BaseOf(vow) == "e" && (fin == "n" || fin == "ng")) return true;
+            HashSet<string> set;
+            if (exact) return VCExact.TryGetValue(vow, out set) && set.Contains(fin);
+            if (!VCBase.TryGetValue(BaseOf(vow), out set)) return false;
+            foreach (string f in set) if (f.StartsWith(fin, StringComparison.Ordinal)) return true;   // "n" còn có thể thành "ng", "nh"
+            return false;
         }
 
         public static bool IsVowelBase(char b) { return "aeiouy".IndexOf(b) >= 0; }
@@ -149,13 +212,14 @@ namespace HaKey
                 return false;
             }
             if (!InitialSet.Contains(cons)) return false;
+            if (!OkInitialBeforeVowel(cons, vow)) return false;
             string vb = BaseOf(vow);
             if (fin.Length == 0)
             {
                 foreach (string n in AllBase) if (n.StartsWith(vb, StringComparison.Ordinal)) return true;
                 return false;
             }
-            return ClosedBase.Contains(vb) && FinalSet.Contains(fin);
+            return ClosedBase.Contains(vb) && FinalSet.Contains(fin) && OkVowelFinal(cons, vow, fin, false);
         }
 
         /// Âm tiết hoàn chỉnh, đúng chính tả tiếng Việt.
@@ -164,8 +228,10 @@ namespace HaKey
             string cons, vow, fin;
             if (!Parse(skel, out cons, out vow, out fin)) return false;
             if (vow.Length == 0 || !InitialSet.Contains(cons)) return false;
+            if (!OkInitialBeforeVowel(cons, vow)) return false;
             if (fin.Length == 0) return OpenSet.Contains(vow);
             if (!FinalSet.Contains(fin) || !ClosedSet.Contains(vow)) return false;
+            if (!OkVowelFinal(cons, vow, fin, true)) return false;
             if (fin == "c" || fin == "ch" || fin == "p" || fin == "t") return tone == 1 || tone == 5;
             return true;
         }
@@ -281,9 +347,22 @@ namespace HaKey
             {
                 char b = L[i].Base;
                 if ((only == '\0' && (b == 'a' || b == 'e' || b == 'o')) || b == only)
+                {
+                    // Telex (aa, ee, oo): chỉ thêm mũ khi đó là nguyên âm cuối của vần, hoặc vần sau khi thêm mũ vẫn đúng.
+                    // Gõ "ngoeo" thì chữ o cuối là chữ thường (ngoèo), không biến o đầu thành ô.
+                    if (only != '\0' && i != e - 1 && !WouldBeValid(i, 1)) return 0;
                     return Toggle(L[i], 1);
+                }
             }
             return 0;
+        }
+
+        bool WouldBeValid(int index, int mark)
+        {
+            int s, e; Cluster(out s, out e);
+            var sb = new StringBuilder();
+            for (int i = s; i < e; i++) sb.Append(Viet.Compose(L[i].Base, i == index ? mark : L[i].Mark, 0));
+            return Viet.IsNucleusPrefix(sb.ToString());
         }
 
         int Horn(bool allowBreve, bool allowHorn)

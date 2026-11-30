@@ -47,6 +47,10 @@ namespace HaKey
         [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
         [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h);
         [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+        public delegate void WinEventProc(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
+        [DllImport("user32.dll")] public static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr hmod, WinEventProc proc, uint pid, uint tid, uint flags);
+        [DllImport("user32.dll")] public static extern bool UnhookWinEvent(IntPtr hook);
+        [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
         [StructLayout(LayoutKind.Sequential)]
         public struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
         [DllImport("user32.dll")] public static extern int GetMessage(out MSG m, IntPtr h, uint min, uint max);
@@ -116,10 +120,52 @@ namespace HaKey
         }
 
         /// Đổi Việt/Anh. Việc ghi file và vẽ lại giao diện do người nghe sự kiện Toggled làm (ở luồng giao diện).
-        public void Toggle()
+        public void Toggle() { Toggle(false); }
+
+        /// fromHotkey: đổi bằng phím tắt khi đang ở trong một phần mềm → ghi nhớ chế độ cho phần mềm đó.
+        /// (Bấm biểu tượng khay thì cửa sổ đang chọn là thanh tác vụ, không ghi nhớ.)
+        public void Toggle(bool fromHotkey)
         {
             Enabled = !Enabled;
+            if (fromHotkey && Settings.PerApp && currentApp != null && AppLearned != null) AppLearned(currentApp, Enabled);
             if (Toggled != null) Toggled();
+        }
+
+        // ---------- Nhớ Việt/Anh theo phần mềm ----------
+        public event Action<string, bool> AppLearned;   // (tên phần mềm, gõ tiếng Việt?)
+        public event Action AppSwitched;                // đã tự đổi chế độ vì chuyển sang phần mềm khác
+        volatile string currentApp;
+        Native.WinEventProc winEventProc;
+        IntPtr winEventHook = IntPtr.Zero;
+        readonly Dictionary<uint, string> procNames = new Dictionary<uint, string>();
+        static readonly string OwnProcess = Process.GetCurrentProcess().ProcessName.ToLowerInvariant();
+
+        string ProcessNameOf(IntPtr hwnd)
+        {
+            uint pid;
+            Native.GetWindowThreadProcessId(hwnd, out pid);
+            if (pid == 0) return null;
+            string name;
+            if (procNames.TryGetValue(pid, out name)) return name;
+            try { name = Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant(); } catch { name = null; }
+            if (procNames.Count > 200) procNames.Clear();
+            procNames[pid] = name;
+            return name;
+        }
+
+        void OnForeground(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
+        {
+            ResetContext();
+            string app = ProcessNameOf(hwnd);
+            if (app == null || app == OwnProcess || app == "explorer" || app == "shellexperiencehost" || app == "searchhost") { currentApp = null; return; }
+            currentApp = app;
+            bool vi;
+            if (Settings.PerApp && Settings.AppModes.TryGetValue(app, out vi) && vi != Settings.Enabled)
+            {
+                Settings.Enabled = vi;
+                DoReset();
+                if (AppSwitched != null) AppSwitched();
+            }
         }
 
         // ---------- Hook: chạy trên luồng riêng, ưu tiên cao, để không bị Windows bỏ qua khi giao diện bận ----------
@@ -138,6 +184,8 @@ namespace HaKey
                 IntPtr mod = Native.GetModuleHandle(null);
                 kbHook = Native.SetWindowsHookEx(Native.WH_KEYBOARD_LL, kbProc, mod, 0);
                 msHook = Native.SetWindowsHookEx(Native.WH_MOUSE_LL, msProc, mod, 0);
+                winEventProc = OnForeground;
+                winEventHook = Native.SetWinEventHook(3 /* EVENT_SYSTEM_FOREGROUND */, 3, IntPtr.Zero, winEventProc, 0, 0, 0 /* OUTOFCONTEXT */);
                 ready.Set();
                 Native.MSG m;
                 while (Native.GetMessage(out m, IntPtr.Zero, 0, 0) > 0)
@@ -147,7 +195,8 @@ namespace HaKey
                 }
                 if (kbHook != IntPtr.Zero) Native.UnhookWindowsHookEx(kbHook);
                 if (msHook != IntPtr.Zero) Native.UnhookWindowsHookEx(msHook);
-                kbHook = msHook = IntPtr.Zero;
+                if (winEventHook != IntPtr.Zero) Native.UnhookWinEvent(winEventHook);
+                kbHook = msHook = winEventHook = IntPtr.Zero;
             });
             hookThread.IsBackground = true;
             hookThread.Priority = ThreadPriority.Highest;
@@ -227,7 +276,7 @@ namespace HaKey
         {
             if (IsCtrl(vk) || IsShift(vk))
             {
-                if (comboArmed && !comboSpoiled && !Settings.HotkeyAltZ) Toggle();
+                if (comboArmed && !comboSpoiled && !Settings.HotkeyAltZ) Toggle(true);
                 comboArmed = false;
                 if (IsCtrl(vk)) ctrlHeld = false; else shiftHeld = false;
                 if (!ctrlHeld && !shiftHeld) comboSpoiled = false;
@@ -249,7 +298,7 @@ namespace HaKey
             if (vk == VK_CAPITAL) { caps = !caps; return false; }
 
             bool ctrl = Down(VK_CONTROL), alt = Down(VK_MENU), win = Down(VK_LWIN) || Down(VK_RWIN);
-            if (Settings.HotkeyAltZ && alt && !ctrl && vk == 'Z') { Toggle(); return true; }
+            if (Settings.HotkeyAltZ && alt && !ctrl && vk == 'Z') { Toggle(true); return true; }
             if (ctrl || alt || win) { ResetContext(); return false; }
 
             IntPtr fg = Sender != null ? IntPtr.Zero : Native.GetForegroundWindow();
@@ -371,6 +420,20 @@ namespace HaKey
             return t;
         }
 
+        /// Gõ tắt: "ko" → "không". Viết hoa chữ đầu thì cụm thay cũng viết hoa chữ đầu, viết hoa cả thì viết hoa cả.
+        static string ExpandMacro(string text, string raw)
+        {
+            if (!Settings.MacroEnabled || text.Length == 0) return null;
+            var macros = Settings.Macros;
+            string exp;
+            if (!macros.TryGetValue(text.ToLowerInvariant(), out exp) && !macros.TryGetValue(raw.ToLowerInvariant(), out exp)) return null;
+            bool allUpper = text.Length > 1, firstUpper = char.IsUpper(text[0]);
+            foreach (char c in text) if (char.IsLetter(c) && !char.IsUpper(c)) { allUpper = false; break; }
+            if (allUpper) return exp.ToUpperInvariant();
+            if (firstUpper && exp.Length > 0) return char.ToUpperInvariant(exp[0]) + exp.Substring(1);
+            return exp;
+        }
+
         bool OnBoundary(int vk, uint scan, uint flags)
         {
             if (comp.IsEmpty) { if (vk == VK_RETURN) last = WordLang.None; return false; }
@@ -384,6 +447,8 @@ namespace HaKey
             {
                 if (Decided != null) Decided(d);   // người nghe (luồng giao diện) tự thêm vào Recent
             }
+            string macro = ExpandMacro(d.Text, d.Raw);
+            if (macro != null) { d.Text = macro; last = WordLang.Vi; }
             if (d.Text == before) return false;
             string eb = Conv.Encode(before, Settings.Charset), ea = Conv.Encode(d.Text, Settings.Charset);
             int p = 0;

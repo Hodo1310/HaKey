@@ -135,6 +135,16 @@ static class Tests
         Eq("after water master order poster mister", "after water master order poster mister");
         Eq("basket postman tested testing castle", "basket postman tested testing castle");
         Eq("meeting user class sorry", "meeting user class sorry");
+
+        // Đối chiếu quy tắc UniKey: vần + âm cuối, phụ âm đầu k/c, g/gh, ng/ngh
+        Eq("quyts quynhf gieengs khuyeens", "quýt quỳnh giếng khuyến");
+        Eq("ker kiaf kieems ghees nghix gaf ngur cas", "kẻ kìa kiếm ghế nghĩ gà ngủ cá");
+        Eq("xooong sooocs huychj tuyps nhoenr khuees hoawngx", "xoong soóc huỵch tuýp nhoẻn khuế hoẵng");
+        Eq("rings sings cents", "rings sings cents");
+        // Bộ từ khó: đặt dấu, ươ, uyê, oa/oe/uy kiểu cũ
+        Eq("nguowfi khuyur thuyeenf hoaf khoer thuyr hoangf ngoeof",
+           "người khuỷu thuyền hòa khỏe thủy hoàng ngoèo");
+        Eq("hoaf khoer thuyr", "hoà khoẻ thuỷ", InputMethod.Telex, true);
         Eq("d9", "đ", InputMethod.VNI);
         Eq("hd9", "hđ", InputMethod.VNI);
 
