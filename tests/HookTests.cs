@@ -83,7 +83,8 @@ static class HookTests
         else { fail++; Console.WriteLine("SAI  [Game] " + keys.Replace("\n", "⏎") + "  =>  " + got.Replace("\n", "⏎") + (english ? "" : " (chưa về tiếng Anh)") + "   (cần: " + expect.Replace("\n", "⏎") + ")"); }
     }
 
-    /// Gõ trong AutoCAD kiểu CAD: '[' = AutoCAD vào một lệnh (MTEXT...), ']' = AutoCAD rảnh lại, '#' = bấm phím tắt đổi Việt/Anh.
+    /// Gõ trong AutoCAD kiểu CAD: '[' = AutoCAD vào một lệnh, ']' = AutoCAD rảnh lại, '#' = bấm phím tắt đổi Việt/Anh,
+    /// '*' = bấm đúp chuột, '~' = Esc, '<' = Backspace.
     static void Cad(string keys, string expect, bool endVi = false)
     {
         Settings.Method = InputMethod.Telex; Settings.Charset = Charset.Unicode; Settings.AutoEnglish = true; Settings.ModernTone = false;
@@ -97,6 +98,10 @@ static class HookTests
             if (c == '[') { t.CadState(true); continue; }
             if (c == ']') { t.CadState(false); continue; }
             if (c == '#') { t.Toggle(true); continue; }
+            if (c == '*') { t.TestDoubleClick(); continue; }
+            if (c == '@') { t.EnterApp("acad"); continue; }   // Alt+Tab ra rồi quay lại AutoCAD
+            if (c == '~') { t.TestKeyDown(0x1B); continue; }
+            if (c == '<') { Press(t, 8); continue; }
             if (c == '\n') { Press(t, 0x0D); continue; }
             shift = char.IsUpper(c);
             Press(t, c == ' ' ? 0x20 : char.ToUpperInvariant(c));
@@ -203,11 +208,25 @@ static class HookTests
         Settings.RememberApp("acad", true);
         if (Settings.AppModeName("acad") == "CAD") pass++; else { fail++; Console.WriteLine("SAI  phím tắt ghi đè kiểu CAD"); }
         AppLine(apps, "acad", "CAD", "# ghi chú\nacad = CAD\nZalo.exe = Việt");
-        Cad("exx\n[ddaay laf chuwx ]exx\n", "exx\nđây là chữ exx\n");
-        Cad("dd [dd ]dd ", "dd đ dd ");
-        Cad("l\n[c\n]mt\n[vieejt", "l\nc\nmt\nviệt", true);
-        Cad("[#chuwx ]ex ", "chuwx ex ");          // trong lệnh tự đổi sang tiếng Anh thì giữ đến khi AutoCAD rảnh
-        Cad("#vieejt ", "việt ", true);             // lúc rảnh tự bật tiếng Việt cũng được giữ
+        Cad("exx\nmt\n[ddaay laf chuwx ]exx\n", "exx\nmt\nđây là chữ exx\n");
+        Cad("l\n[ddd c\n]dd ", "l\nddd c\ndd ");                // LINE không phải lệnh chữ: giữ tiếng Anh
+        Cad("dt [vieejt\n]", "dt việt\n");                      // gõ cách thay Enter để chạy lệnh
+        Cad("mt\n[chuwx ]\n[nuwax ]", "mt\nchữ \nnữa ");     // Enter trống là lặp MTEXT
+        Cad("l\n[]\n[ddd", "l\n\nddd");                          // lặp LINE
+        Cad("*[ddaay ]", "đây ");                               // bấm đúp vào chữ để sửa
+        Cad("[*ddaay ]", "đây ");                               // cú bấm thứ nhất đã làm AutoCAD báo bận
+        Cad("l\n[*ddd", "l\nddd");                              // bấm đúp trong lệnh LINE gõ tên: giữ tiếng Anh
+        Cad("[ddaay ]", "ddaay ");                              // bấm nút lệnh trên thanh công cụ
+        Cad("mt~l\n[ddd", "mtl\nddd");                          // Esc bỏ chữ đang gõ dở
+        Cad("mtx<\n[vieejt", "mt\nviệt", true);                 // Backspace sửa tên lệnh
+        Cad("mt\n[#chuwx ]ex ", "mt\nchuwx ex ");              // trong lệnh tự đổi sang tiếng Anh thì giữ đến khi AutoCAD rảnh
+        Cad("#vieejt ", "việt ", true);                         // lúc rảnh tự bật tiếng Việt cũng được giữ
+        Cad("m[t\nvieejt", "mt\nviệt", true);                  // AutoCAD báo bận ngay từ chữ đầu của tên lệnh
+        Cad("l[\nddd", "l\nddd");
+        Cad("mt\n[@[vieejt", "mt\nviệt", true);                  // Alt+Tab quay lại khung MTEXT đang mở
+        Cad("l\n[@[ddd", "l\nddd");                              // quay lại giữa lệnh LINE
+        Cad("mt\n[@][ddd", "mt\nddd");                           // MTEXT xong lúc đi vắng, sau đó bấm nút lệnh khác
+        Cad("mt\n[]@[ddd", "mt\nddd");
         Console.WriteLine("Giả lập phím: đạt " + pass + "/" + (pass + fail));
         return fail == 0 ? 0 : 1;
     }

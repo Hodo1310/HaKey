@@ -64,14 +64,16 @@ Màn hình sảnh chờ của LoL là một phần mềm khác (`leagueclientux`
 
 ## Dùng với AutoCAD
 
-Gõ lệnh trong AutoCAD phải gõ tiếng Anh, `exx` mà bị đổi thành chữ có dấu thì lệnh sai. Nhưng viết chữ trên bản vẽ lại cần tiếng Việt. Ở kiểu CAD, HaKey hỏi AutoCAD xem nó đang làm gì:
+Gõ lệnh trong AutoCAD phải gõ tiếng Anh, `exx` mà bị đổi thành chữ có dấu thì lệnh sai. Nhưng viết chữ trên bản vẽ lại cần tiếng Việt. Ở kiểu CAD, HaKey nhớ tên lệnh bạn vừa gõ và hỏi AutoCAD xem lệnh đã xong chưa:
 
-- AutoCAD đang chờ gõ lệnh thì HaKey gõ tiếng Anh.
-- Đang trong một lệnh, ví dụ khung soạn MTEXT, sửa chữ TEXT, DTEXT, thì HaKey gõ tiếng Việt. Đóng khung chữ là về tiếng Anh.
-- Đang trong lệnh mà bấm phím tắt đổi sang tiếng Anh thì HaKey giữ tiếng Anh cho tới khi lệnh đó xong.
+- Gõ tên lệnh ở dòng lệnh thì HaKey gõ tiếng Anh.
+- Lệnh viết hoặc sửa chữ thì HaKey gõ tiếng Việt: MT, MTEXT, T, TEXT, DT, DTEXT, ED, DDEDIT, TEXTEDIT, MTEDIT, ATTEDIT, EATTEDIT, TABLEDIT, MLEADER, QLEADER. Bấm đúp vào chữ để sửa cũng vậy. Xong lệnh là về tiếng Anh.
+- Các lệnh khác như LINE, INSERT, LAYER vẫn gõ tiếng Anh, tên block, tên layer không bị dính dấu.
+- Đang sửa chữ mà Alt+Tab ra xem tài liệu rồi quay lại thì vẫn gõ tiếng Việt.
+- Đang trong lệnh mà bấm phím tắt đổi Việt/Anh thì HaKey giữ lựa chọn đó tới khi lệnh xong.
 - Không hiện bảng báo đổi chế độ, vì trong AutoCAD chế độ đổi liên tục.
 
-Trong các lệnh vẽ như LINE, HaKey cũng để tiếng Việt, nhưng gõ số, toạ độ và các chữ chọn một kí tự (C, U) vẫn ra đúng như cũ.
+Lệnh chữ chạy bằng nút trên thanh công cụ (không gõ tên) thì HaKey không biết là lệnh chữ, lúc đó bấm phím tắt để gõ tiếng Việt. Tên tắt tự đặt trong acad.pgp cũng vậy.
 
 Máy đã cài bản cũ thì dòng `acad` trong danh sách phần mềm vẫn là Anh. Mở AutoCAD, vào tab Cài đặt, bấm "Chọn phần mềm đang mở", chọn dòng `acad` rồi bấm nút CAD. Kiểu này mới thử trên AutoCAD 2021.
 

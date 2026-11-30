@@ -42,6 +42,7 @@ namespace HaKey
         [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vk);
         [DllImport("user32.dll")] public static extern short GetKeyState(int vk);
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] public static extern uint GetDoubleClickTime();
         [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
         [DllImport("user32.dll")] public static extern bool ReleaseCapture();
         [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
@@ -127,6 +128,7 @@ namespace HaKey
         public void Toggle(bool fromHotkey)
         {
             Enabled = !Enabled;
+            if (cadApp) { cadManual = true; cadAutoVi = false; }   // tự đổi trong AutoCAD: giữ đến khi xong lệnh
             if (fromHotkey && Settings.PerApp && currentApp != null && !gameApp && !cadApp && AppLearned != null) AppLearned(currentApp, Enabled);
             if (Toggled != null) Toggled();
         }
@@ -158,6 +160,7 @@ namespace HaKey
             ResetContext();
             string app = ProcessNameOf(hwnd);
             if (app == null || app == OwnProcess || app == "explorer" || app == "shellexperiencehost" || app == "searchhost") { currentApp = null; gameApp = false; cadApp = false; return; }
+            if (app == currentApp) return;   // cửa sổ khác của cùng phần mềm (hộp thoại, khung sửa chữ AutoCAD): giữ nguyên chế độ
             EnterApp(app);
         }
 
@@ -167,7 +170,9 @@ namespace HaKey
             currentApp = app;
             gameApp = Settings.GameApps.Contains(app);
             cadApp = Settings.CadApps.Contains(app);
-            cadInCommand = false;
+            // Quay lại AutoCAD giữa lúc đang sửa chữ (Alt+Tab ra xem tài liệu): lệnh cũ vẫn chạy, dùng lại kết luận lúc lệnh bắt đầu
+            cadInCommand = false; cadResume = true; cadDblClick = false; cadTyped.Length = 0;
+            cadTypingCmd = false; cadDecided = false; cadAutoVi = false; cadManual = false;
             bool vi;
             if (Settings.PerApp && Settings.AppModes.TryGetValue(app, out vi) && vi != Settings.Enabled)
             {
@@ -189,24 +194,106 @@ namespace HaKey
             if (AppSwitched != null) AppSwitched();
         }
 
-        // ---------- Kiểu CAD: AutoCAD rảnh (đang chờ gõ lệnh) → tiếng Anh; đang trong một lệnh (MTEXT, TEXT...) → tiếng Việt ----------
+        // ---------- Kiểu CAD: AutoCAD rảnh (đang chờ gõ lệnh) → tiếng Anh; đang trong lệnh viết chữ (MTEXT, TEXT...) → tiếng Việt ----------
         // Phím gõ lệnh và phím gõ chữ MTEXT đều vào cùng cửa sổ vùng vẽ, nên không nhìn cửa sổ được mà phải hỏi AutoCAD qua COM.
         // Khi đang trong lệnh, AutoCAD từ chối mọi lời gọi COM (RPC_E_CALL_REJECTED), lúc rảnh thì CMDNAMES rỗng.
+        // AutoCAD cũng báo bận ngay từ chữ đầu tiên gõ ở dòng lệnh (lúc gợi ý tên lệnh), nên HaKey tự theo dõi tên lệnh
+        // đang gõ và quyết định Việt/Anh ngay lúc bấm Enter hoặc cách. Lệnh bắt đầu mà không gõ tên (bấm nút trên thanh
+        // công cụ) thì chỉ tính là sửa chữ khi vừa bấm đúp chuột.
         volatile bool cadApp, cadInCommand;
         public bool InCad { get { return cadApp && Settings.PerApp; } }
         /// Đang ở phần mềm tự đổi Việt/Anh (Game hoặc CAD): không hiện bảng báo mỗi lần đổi.
         public bool AutoSwitching { get { return InGame || InCad; } }
 
-        /// Báo trạng thái AutoCAD: inCommand = đang trong một lệnh. Chỉ đổi chế độ khi trạng thái khác lần trước,
-        /// nên trong lúc đó người dùng tự bấm phím tắt đổi Việt/Anh vẫn được giữ.
+        /// Lệnh viết hoặc sửa chữ (tên đầy đủ và tên tắt mặc định của AutoCAD).
+        public static readonly HashSet<string> CadTextCommands = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "MT", "MTEXT", "T", "TEXT", "DT", "DTEXT", "ED", "DDEDIT", "TEXTEDIT", "MTEDIT",
+            "ATE", "ATTEDIT", "EATTEDIT", "TABLEDIT", "MLD", "MLEADER", "LE", "QLEADER", "MLEADEREDIT",
+        };
+        readonly System.Text.StringBuilder cadTyped = new System.Text.StringBuilder();
+        string cadCmd = "";
+        volatile bool cadTypingCmd;   // đang gõ tên lệnh ở dòng lệnh
+        volatile bool cadDecided;     // vừa chốt tên lệnh bằng Enter: lần AutoCAD báo bận kế tiếp là lệnh đó, đã quyết rồi
+        volatile bool cadAutoVi;      // tiếng Việt do kiểu CAD tự bật (AutoCAD rảnh thì tắt)
+        volatile bool cadDblClick, cadResume, cadLastText;
+        volatile bool cadManual;      // người dùng tự bấm phím tắt đổi Việt/Anh: không tự đổi nữa cho đến khi xong lệnh
+        bool cadNoCap;                // Enter ở dòng lệnh không phải xuống dòng câu văn: không tự viết hoa chữ sau đó
+        int cadDblClickAt, cadDecidedAt, cadBusyAt, lastDownAt, lastDownX, lastDownY;
+        volatile bool cadBusyByCmd;   // lần bận hiện tại là do gõ tên lệnh
+
+        /// Phím gõ ở dòng lệnh: ghép tên lệnh, Enter hoặc cách thì chốt (Enter trống là lặp lệnh trước).
+        void CadKey(int vk, bool shift)
+        {
+            if (cadInCommand && !cadTypingCmd) return;   // đang trong lệnh (gõ chữ MTEXT, chọn C, U của LINE...): không phải tên lệnh
+            if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9' && !shift)) { cadTyped.Append((char)vk); cadTypingCmd = true; }
+            else if (vk == VK_BACK) { if (cadTyped.Length > 0) cadTyped.Length--; }
+            else if (vk == VK_RETURN || vk == VK_SPACE)
+            {
+                if (cadTyped.Length > 0) cadCmd = cadTyped.ToString();
+                cadTyped.Length = 0; cadTypingCmd = false;
+                bool text = CadTextCommands.Contains(cadCmd.TrimStart('_', '-', '.', '\''));
+                cadDecided = true; cadDecidedAt = Environment.TickCount; cadLastText = text;
+                cadNoCap = true;
+                if (!cadManual) CadApply(text);
+            }
+            else if (vk == VK_ESCAPE) { cadTyped.Length = 0; cadTypingCmd = false; }
+            else if (vk == 0xBD || vk == 0xBE || vk == 0xDE) { }   // - . ' đứng trước tên lệnh: bỏ qua
+            else { cadTyped.Length = 0; cadTypingCmd = false; }
+        }
+
+        void CadApply(bool vi)
+        {
+            cadAutoVi = vi;
+            capPending = false;
+            if (Settings.Enabled == vi) return;
+            Enabled = vi;
+            if (AppSwitched != null) AppSwitched();
+        }
+
+        /// Bấm đúp chuột (vào chữ để sửa). Gọi từ móc chuột.
+        void CadMouseDown(int x, int y, int time)
+        {
+            bool dbl = unchecked(time - lastDownAt) <= DoubleClickMs && Math.Abs(x - lastDownX) <= 4 && Math.Abs(y - lastDownY) <= 4;
+            lastDownAt = time; lastDownX = x; lastDownY = y;
+            if (dbl) CadDoubleClick();
+        }
+        static readonly int DoubleClickMs = (int)Native.GetDoubleClickTime();
+        public void TestDoubleClick() { CadDoubleClick(); }
+
+        void CadDoubleClick()
+        {
+            cadDblClickAt = Environment.TickCount; cadDblClick = true;
+            // Cú bấm thứ nhất có thể đã làm AutoCAD báo bận (chọn đối tượng) trước khi thấy bấm đúp: xét lại ngay
+            if (cadInCommand && !cadBusyByCmd && !cadManual && unchecked(Environment.TickCount - cadBusyAt) < 1500)
+            { cadDblClick = false; cadLastText = true; CadApply(true); }
+        }
+
+        /// Báo trạng thái AutoCAD (luồng hỏi AutoCAD gọi): inCommand = AutoCAD đang bận (trong lệnh hoặc đang gõ tên lệnh).
+        /// Trong lệnh mà người dùng tự bấm phím tắt đổi Việt/Anh thì giữ đến khi AutoCAD rảnh.
         public void CadState(bool inCommand)
         {
-            if (!InCad || inCommand == cadInCommand) return;
-            cadInCommand = inCommand;
-            capPending = false;
-            if (Settings.Enabled == inCommand) return;
-            Enabled = inCommand;
-            if (AppSwitched != null) AppSwitched();
+            if (!InCad) return;
+            if (!inCommand)
+            {
+                cadResume = false;
+                bool was = cadInCommand;
+                cadInCommand = false;
+                // Lệnh xong thì về tiếng Anh. Enter trống mà không có lệnh để lặp thì AutoCAD vẫn rảnh: chờ một chút rồi tắt tiếng Việt.
+                if (was) { cadDecided = false; cadLastText = false; cadTypingCmd = false; cadManual = false; CadApply(false); }
+                else if (cadAutoVi && !cadManual && unchecked(Environment.TickCount - cadDecidedAt) > 800) { cadDecided = false; CadApply(false); }
+                return;
+            }
+            if (cadInCommand) return;
+            cadInCommand = true;
+            cadBusyAt = Environment.TickCount;
+            cadBusyByCmd = cadTypingCmd || cadDecided;
+            if (cadTypingCmd) return;                        // bận vì đang gõ tên lệnh, chờ Enter
+            if (cadDecided) { cadDecided = false; return; }  // lệnh vừa gõ tên, đã quyết lúc bấm Enter
+            bool dbl = cadDblClick && unchecked(Environment.TickCount - cadDblClickAt) < 2000;
+            bool text = dbl || (cadResume && cadLastText);   // bấm đúp vào chữ, hoặc quay lại giữa lệnh viết chữ
+            cadDblClick = false; cadResume = false; cadLastText = text;
+            if (!cadManual) CadApply(text);
         }
 
         static readonly Dictionary<string, string> CadProgIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -337,6 +424,8 @@ namespace HaKey
             {
                 int m = wParam.ToInt32();
                 if (m == Native.WM_LBUTTONDOWN || m == Native.WM_RBUTTONDOWN || m == Native.WM_MBUTTONDOWN) ResetContext();
+                if (m == Native.WM_LBUTTONDOWN && InCad)   // MSLLHOOKSTRUCT: pt.x, pt.y, mouseData, flags, time
+                    CadMouseDown(Marshal.ReadInt32(lParam, 0), Marshal.ReadInt32(lParam, 4), Marshal.ReadInt32(lParam, 16));
             }
             return Native.CallNextHookEx(msHook, nCode, wParam, lParam);
         }
@@ -410,9 +499,11 @@ namespace HaKey
                 if (!Enabled) { GameChat(true); return false; }   // Enter mở khung chat
                 chatEnd = true;                                  // Enter gửi tin: xong chữ cuối rồi về tiếng Anh
             }
+            bool shift = Down(VK_SHIFT);
+            cadNoCap = false;
+            if (InCad) CadKey(vk, shift);
             if (!Enabled) return false;
 
-            bool shift = Down(VK_SHIFT);
             if (vk == VK_BACK) { capPending = false; afterPunct = false; return OnBackspace(); }
 
             char ch = '\0';
@@ -437,6 +528,7 @@ namespace HaKey
             if (boundary)
             {
                 TrackSentence(vk, shift);
+                if (cadNoCap) capPending = false;
                 bool h = OnBoundary(vk, scan, flags);
                 if (chatEnd) GameChat(false);
                 return h;
