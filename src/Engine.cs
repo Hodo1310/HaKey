@@ -191,7 +191,15 @@ namespace HaKey
         public Composer NewEmpty() { return new Composer(Method, Modern, AutoEnglish); }
         public bool IsEmpty { get { return Raw.Length == 0; } }
         public string RawText { get { return Raw.ToString(); } }
-        public string Display { get { return RawMode ? Raw.ToString() : Render(); } }
+        public string Display
+        {
+            get
+            {
+                if (!RawMode) return Render();
+                string split = TrySplit();
+                return split ?? Raw.ToString();
+            }
+        }
 
         public void Feed(char key)
         {
@@ -404,5 +412,47 @@ namespace HaKey
         }
 
         public bool IsValidVietnamese() { return Viet.ValidComplete(Skeleton(), Tone); }
+
+        // ---------- Hai chữ tiếng Việt gõ dính nhau ----------
+        // "luoonhieenr" → "luônhiển", "chuwxk" → "chữk". Chỉ tách khi phần đầu là chữ Việt đúng có dấu,
+        // và phần sau là chữ Việt đúng có dấu (hoặc một phụ âm không thể là âm cuối: b k l q v).
+        // Các từ Anh kiểu after, water, master, order (đuôi er/or/ar bị r biến thành dấu hỏi) không tách.
+
+        public string TrySplit()
+        {
+            if (!AutoEnglish) return null;
+            return SplitRaw(Raw.ToString(), 0);
+        }
+
+        string SplitRaw(string raw, int depth)
+        {
+            if (depth > 3 || raw.Length < 2) return null;
+            for (int k = 1; k < raw.Length; k++)
+            {
+                var p1 = new Composer(Method, Modern, false);
+                p1.FeedAll(raw.Substring(0, k));
+                if (!p1.Transformed || !p1.HasVowel() || !p1.IsValidVietnamese()) continue;
+                string rest = raw.Substring(k);
+                // Một chữ cái lẻ dính sau (chuwxk): chỉ tách khi chữ trước có dấu thanh,
+                // để book, good, need (oo, ee thành ô, ê) vẫn là tiếng Anh
+                if (rest.Length == 1 && p1.Tone == 0) continue;
+                string tail = TailText(rest, depth);
+                if (tail != null) return p1.Render() + tail;
+            }
+            return null;
+        }
+
+        string TailText(string tail, int depth)
+        {
+            char f = char.ToLowerInvariant(tail[0]);
+            if (f < 'a' || f > 'z' || Viet.IsVowelBase(f) || f == 'w') return null;   // phần sau phải mở đầu bằng phụ âm
+            if (tail.Length == 1) return "bklqv".IndexOf(f) >= 0 ? tail : null;   // không lấy d: đuôi -ed (tested)
+            string lt = tail.ToLowerInvariant();
+            if (Method == InputMethod.Telex && System.Text.RegularExpressions.Regex.IsMatch(lt, "^[^aeiouy]+[aeo]rs?$")) return null;
+            var p2 = new Composer(Method, Modern, false);
+            p2.FeedAll(tail);
+            if (p2.Transformed && p2.HasVowel() && p2.IsValidVietnamese()) return p2.Render();
+            return SplitRaw(tail, depth + 1);
+        }
     }
 }

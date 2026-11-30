@@ -125,6 +125,16 @@ static class Tests
         Eq("Hdd DD", "Hđ Đ");
         Eq("add odd address", "add odd address");
         Eq("www ww html pdf", "www ww html pdf");
+
+        // Hai chữ Việt gõ dính nhau, hoặc dính thêm một chữ cái
+        Eq("chuwxk", "chữk");
+        Eq("luoonhieenr thij nhuw nayf", "luônhiển thị như này");
+        Eq("dduowcjkhoong", "đượckhông");
+        Eq("tooiddi", "tôiđi");
+        // ...nhưng từ tiếng Anh vẫn giữ nguyên
+        Eq("after water master order poster mister", "after water master order poster mister");
+        Eq("basket postman tested testing castle", "basket postman tested testing castle");
+        Eq("meeting user class sorry", "meeting user class sorry");
         Eq("d9", "đ", InputMethod.VNI);
         Eq("hd9", "hđ", InputMethod.VNI);
 

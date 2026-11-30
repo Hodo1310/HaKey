@@ -72,18 +72,24 @@ namespace HaKey
             }
 
             bool en;
+            bool invalid = c.RawMode || !c.IsValidVietnamese();
+            // Hai chữ Việt gõ dính nhau (luoonhieenr, chuwxk): giữ tiếng Việt, tách thành từng chữ
+            string split = (c.AutoEnglish && invalid && c.HasVowel() && !StrongEn.Contains(lr)) ? c.TrySplit() : null;
+            if (split != null) { d.Viet = split; lv = split.ToLowerInvariant(); }
+
             if (!c.AutoEnglish) en = false;
             else if (UserVi.Contains(lr) || UserVi.Contains(lv)) en = false;
             else if (UserEn.Contains(lr)) en = true;
             else if (!c.HasVowel()) en = !c.HasStroke();   // chữ viết tắt: hđ, đc, cđt giữ đ; www, ww trả lại phím
-            else if (c.RawMode || !c.IsValidVietnamese()) en = true;
+            else if (split != null) en = false;
+            else if (invalid) en = true;
             else if (StrongEn.Contains(lr)) en = true;
             else if (WeakEn.Contains(lr)) en = previous == WordLang.En;
             else en = false;
 
             d.English = en;
             d.Text = en ? d.Raw : d.Viet;
-            d.Ambiguous = c.AutoEnglish && (en || StrongEn.Contains(lr) || WeakEn.Contains(lr) || UserVi.Contains(lr) || UserVi.Contains(lv));
+            d.Ambiguous = c.AutoEnglish && (en || split != null || StrongEn.Contains(lr) || WeakEn.Contains(lr) || UserVi.Contains(lr) || UserVi.Contains(lv));
             return d;
         }
 

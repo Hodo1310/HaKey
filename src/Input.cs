@@ -99,7 +99,21 @@ namespace HaKey
             shown = "";
         }
 
-        public void ResetContext() { DoReset(); last = WordLang.None; }
+        public void ResetContext() { DoReset(); last = WordLang.None; capPending = false; afterPunct = false; }
+
+        // Tự viết hoa đầu câu (như iPhone): sau ". ", "! ", "? " hoặc sau Enter, chữ cái đầu tiên được viết hoa.
+        // Bấm chuột hay đổi cửa sổ thì không biết đang ở đâu trong câu nên không viết hoa.
+        bool capPending, afterPunct;
+
+        void TrackSentence(int vk, bool shift)
+        {
+            bool end = (vk == 0xBE && !shift) || (vk == '1' && shift) || (vk == 0xBF && shift);   // . ! ?
+            bool opener = vk == 0xDE || (vk == '9' && shift) || vk == 0xDB;                       // " ' ( [
+            if (vk == VK_RETURN) { capPending = true; afterPunct = false; }
+            else if (vk == VK_SPACE) { if (afterPunct) capPending = true; }
+            else if (end) { afterPunct = true; capPending = false; }
+            else if (!(opener && capPending)) { capPending = false; afterPunct = false; }
+        }
 
         /// Đổi Việt/Anh. Việc ghi file và vẽ lại giao diện do người nghe sự kiện Toggled làm (ở luồng giao diện).
         public void Toggle()
@@ -243,7 +257,7 @@ namespace HaKey
             if (!Enabled) return false;
 
             bool shift = Down(VK_SHIFT);
-            if (vk == VK_BACK) return OnBackspace();
+            if (vk == VK_BACK) { capPending = false; afterPunct = false; return OnBackspace(); }
 
             char ch = '\0';
             if (vk >= 'A' && vk <= 'Z')
@@ -253,22 +267,32 @@ namespace HaKey
             }
             else if (vk >= '0' && vk <= '9' && !shift) ch = (char)vk;
 
-            if (ch != '\0') return OnWordChar(ch);
+            if (ch != '\0')
+            {
+                char typed = ch;   // chữ mà phím gốc sẽ tạo ra nếu để nó đi qua
+                if (capPending && Settings.AutoCap && comp.IsEmpty && char.IsLower(ch)) ch = char.ToUpperInvariant(ch);
+                capPending = false; afterPunct = false;
+                return OnWordChar(ch, typed);
+            }
 
             bool boundary = vk == VK_SPACE || vk == VK_RETURN || vk == VK_TAB ||
                             (vk >= 0xBA && vk <= 0xC0) || (vk >= 0xDB && vk <= 0xDF) || vk == 0xE2 ||
                             (vk >= '0' && vk <= '9') || (vk >= 0x60 && vk <= 0x6F);
-            if (boundary) return OnBoundary(vk, scan, flags);
+            if (boundary)
+            {
+                TrackSentence(vk, shift);
+                return OnBoundary(vk, scan, flags);
+            }
             ResetContext();
             return false;
         }
 
-        bool OnWordChar(char ch)
+        bool OnWordChar(char ch, char typed)
         {
             string before = shown;
             comp.Feed(ch);
             string after = comp.Display;
-            return Apply(before, after, ch);
+            return Apply(before, after, typed);
         }
 
         bool Apply(string before, string after, char typed)

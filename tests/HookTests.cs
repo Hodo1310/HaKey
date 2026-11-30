@@ -15,6 +15,7 @@ static class HookTests
         if (vk == 0x0D) return '\n';
         if (vk == 0xBE) return '.';
         if (vk == 0xBC) return ',';
+        if (vk == '1' && shift) return '!';
         if (vk >= 'A' && vk <= 'Z') return shift ? (char)vk : char.ToLowerInvariant((char)vk);
         return (char)vk;
     }
@@ -31,7 +32,7 @@ static class HookTests
 
     static string Run(string keys, InputMethod m, Charset cs)
     {
-        Settings.Method = m; Settings.Charset = cs; Settings.Enabled = true; Settings.AutoEnglish = true; Settings.ModernTone = false;
+        Settings.Method = m; Settings.Charset = cs; Settings.Enabled = true; Settings.AutoEnglish = true; Settings.ModernTone = false; Settings.AutoCap = true;
         var t = new Typer();
         screen.Length = 0;
         for (int i = 0; i < keys.Length; i++)
@@ -40,6 +41,8 @@ static class HookTests
             if (c == '<') { Press(t, 8); continue; }          // '<' = Backspace
             if (c == '.') { Press(t, 0xBE); continue; }
             if (c == ',') { Press(t, 0xBC); continue; }
+            if (c == '\n') { Press(t, 0x0D); continue; }                     // Enter
+            if (c == '!') { shift = true; Press(t, '1'); shift = false; continue; }
             shift = char.IsUpper(c);
             int vk = c == ' ' ? 0x20 : char.ToUpperInvariant(c);
             Press(t, vk);
@@ -72,6 +75,12 @@ static class HookTests
         Eq("tieengs<<ng ", "tiếng ");
         Eq("hdd k thanhf chuwx dd dc ", "hđ k thành chữ đ dc ");
         Eq("cddt hdd ", "cđt hđ ", InputMethod.Telex, Charset.TCVN3);
+        Eq("chuwxk luoonhieenr ", "chữk luônhiển ");
+        // Tự viết hoa đầu câu
+        Eq("xin chaof. hom nay dduowcj! tooi ddi\nok nhes ", "xin chào. Hom nay được! Tôi đi\nOk nhé ");
+        Eq("gias 3.5 trieeuj. xong ", "giá 3.5 triệu. Xong ");
+        Eq("vaof www.google.com nhes ", "vào www.google.com nhé ");
+        Eq("xong. meeting nhes ", "xong. Meeting nhé ");
         Eq("tieengs<<<ng ", "ting ");
         Eq("hoaf<<<<", "");
         Eq("mees<eeting ", "meeting ");
