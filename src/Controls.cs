@@ -333,11 +333,25 @@ namespace HaKey
 
     static class Icons
     {
-        /// Vẽ biểu tượng khay: ô đỏ chữ V (Việt) hoặc ô xám chữ E (Anh).
+        /// Thanh tác vụ đang để sáng (Settings > Personalization > Colors > chế độ Windows)?
+        public static bool LightTaskbar()
+        {
+            try
+            {
+                using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                {
+                    object v = k == null ? null : k.GetValue("SystemUsesLightTheme");
+                    return v is int && (int)v == 1;
+                }
+            }
+            catch { return false; }
+        }
+
+        /// Vẽ biểu tượng khay kiểu đơn sắc: Việt là ô đặc chữ V khoét rỗng, Anh là ô viền chữ E.
         public static Icon Tray(bool vi)
         {
             int s = SystemInformation.SmallIconSize.Width;   // đúng cỡ khay theo độ phóng màn hình (16, 20, 24...)
-            using (Bitmap bmp = Glyph.Draw(s, vi, false))   // nét hình học khớp điểm ảnh (src\Glyph.cs)
+            using (Bitmap bmp = Glyph.Tray(s, vi, LightTaskbar()))   // đơn sắc theo màu thanh tác vụ (src\Glyph.cs)
             {
                 IntPtr h = bmp.GetHicon();
                 Icon ic = (Icon)Icon.FromHandle(h).Clone();

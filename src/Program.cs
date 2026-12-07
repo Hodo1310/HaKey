@@ -95,7 +95,26 @@ namespace HaKey
         readonly MainForm form;
         readonly NotifyIcon tray = new NotifyIcon();
         readonly Osd osd = new Osd();
-        readonly Icon iconVi = Icons.Tray(true), iconEn = Icons.Tray(false);
+        Icon iconVi = Icons.Tray(true), iconEn = Icons.Tray(false);
+
+        void OnUserPreference(object s, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+        {
+            if (e.Category != Microsoft.Win32.UserPreferenceCategory.General && e.Category != Microsoft.Win32.UserPreferenceCategory.VisualStyle) return;
+            try { form.BeginInvoke((MethodInvoker)OnThemeChanged); } catch { }
+        }
+
+        void OnDisplayChanged(object s, EventArgs e) { try { form.BeginInvoke((MethodInvoker)OnThemeChanged); } catch { } }
+
+        /// Đổi màu thanh tác vụ sáng/tối hoặc đổi độ phóng màn hình: vẽ lại biểu tượng khay.
+        void OnThemeChanged()
+        {
+            if (Exiting) return;
+            Icon v = Icons.Tray(true), e = Icons.Tray(false);
+            Icon ov = iconVi, oe = iconEn;
+            iconVi = v; iconEn = e;
+            RefreshTray();
+            ov.Dispose(); oe.Dispose();
+        }
         ContextMenuStrip menu;
         ToolStripMenuItem miEnabled, miTelex, miVni, miAuto, miModern;
         ToolStripMenuItem[] miCharset;
@@ -172,6 +191,8 @@ namespace HaKey
             tray.Visible = true;
             Typer.Install();
             WatchUserFiles();
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreference;
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
 
             var t = new Thread(WaitSignals);
             t.IsBackground = true;
@@ -441,6 +462,8 @@ namespace HaKey
         {
             if (Exiting) return;
             Exiting = true;
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreference;
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
             Typer.Uninstall();
             Settings.Save();
             tray.Visible = false;

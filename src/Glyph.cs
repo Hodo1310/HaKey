@@ -61,6 +61,50 @@ namespace HaKey
             if (vi) DrawV(g, x, y, w, h, b); else DrawE(g, x, y, w, h, b);
         }
 
+        // ---------- Biểu tượng khay kiểu đơn sắc (như OneDrive, Telegram) ----------
+        // Không nền màu: nét trắng trên thanh tác vụ tối, nét gần đen trên thanh tác vụ sáng.
+        // Việt: ô đặc, chữ V khoét rỗng. Anh: ô viền mảnh, chữ E bên trong.
+
+        /// Vẽ một lớp mặt nạ cỡ s (trắng trên nền trong suốt), trả về độ phủ từng điểm ảnh (0..255).
+        static byte[] Mask(int s, Action<Graphics> draw)
+        {
+            using (var bmp = new Bitmap(s, s, PixelFormat.Format32bppArgb))
+            {
+                using (Graphics g = Graphics.FromImage(bmp))
+                {
+                    g.Clear(Color.Transparent);
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    g.PixelOffsetMode = PixelOffsetMode.Half;
+                    draw(g);
+                }
+                var a = new byte[s * s];
+                for (int y = 0; y < s; y++) for (int x = 0; x < s; x++) a[y * s + x] = bmp.GetPixel(x, y).A;
+                return a;
+            }
+        }
+
+        public static Color TrayInk(bool lightTaskbar) { return lightTaskbar ? Color.FromArgb(28, 28, 28) : Color.White; }
+
+        public static Bitmap Tray(int s, bool vi, bool lightTaskbar)
+        {
+            int m = Math.Max(1, R(s * 0.06)), q = s - 2 * m;                    // chừa mép như biểu tượng khay của Windows
+            float rad = q * 0.26f;
+            int t = Math.Max(1, R(q / 13.0));                                   // độ dày viền ô kiểu Anh
+            byte[] box = Mask(s, g => { using (var p = RoundRect(new RectangleF(m, m, q, q), rad)) g.FillPath(Brushes.White, p); });
+            byte[] hole = vi ? null : Mask(s, g => { using (var p = RoundRect(new RectangleF(m + t, m + t, q - 2 * t, q - 2 * t), Math.Max(1f, rad - t))) g.FillPath(Brushes.White, p); });
+            byte[] letter = Mask(s, g => Letter(g, vi, s / 2.0, s / 2.0, vi ? q * 1.1 : q * 1.02, Brushes.White));
+            Color ink = TrayInk(lightTaskbar);
+            var bmp = new Bitmap(s, s, PixelFormat.Format32bppArgb);
+            for (int i = 0; i < s * s; i++)
+            {
+                double a;
+                if (vi) a = box[i] / 255.0 * (1 - letter[i] / 255.0);              // ô đặc, chữ khoét rỗng
+                else a = Math.Max(box[i] / 255.0 * (1 - hole[i] / 255.0), letter[i] / 255.0);   // viền + chữ
+                bmp.SetPixel(i % s, i / s, Color.FromArgb(R(a * 255), ink));
+            }
+            return bmp;
+        }
+
         /// Ô vuông cỡ s: đỏ chữ V (Việt) hoặc xám chữ E (Anh).
         /// app: biểu tượng chương trình (nền đỏ chuyển màu, từ 32px có chấm tròn chữ E ở góc).
         public static Bitmap Draw(int s, bool vi, bool app)
