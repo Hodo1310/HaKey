@@ -32,6 +32,7 @@ Bộ gõ tiếng Việt cho Windows. Gõ lẫn tiếng Anh trong câu tiếng Vi
 - cmd, PowerShell và Windows Terminal mặc định gõ tiếng Anh, gõ lệnh không bị dính dấu.
 - AutoCAD mặc định dùng kiểu CAD: gõ lệnh bằng tiếng Anh, sửa chữ MTEXT, TEXT thì gõ tiếng Việt.
 - Muốn đặt trước thì mở phần mềm lên, vào tab Cài đặt, bấm "Chọn phần mềm đang mở" rồi chọn English, Việt, Game hoặc CAD.
+- Sửa tay `%APPDATA%\HaKey\phan-mem.txt` hay `go-tat.txt` bằng Notepad cũng được, lưu file là HaKey tự đọc lại, không phải khởi động lại.
 
 **Gõ tắt**
 - `ko` ra không, `hdd` ra hợp đồng. Tự thêm cụm của mình trong tab Gõ tắt.
@@ -44,6 +45,7 @@ Bộ gõ tiếng Việt cho Windows. Gõ lẫn tiếng Anh trong câu tiếng Vi
 **Khác**
 - Ctrl+Shift hoặc Alt+Z để đổi giữa tiếng Việt và tiếng Anh.
 - Tự báo khi có bản mới, bấm một nút là tải và cài.
+- Windows có lúc âm thầm gỡ phần bắt phím của bộ gõ (máy bận, ngủ dậy, khoá màn hình). HaKey tự kiểm tra mỗi 2 giây và gắn lại, không phải tắt bật lại.
 
 ## Dùng khi chơi game
 

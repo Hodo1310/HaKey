@@ -15,7 +15,7 @@ namespace HaKey
     public static class Installer
     {
         public const string AppName = "HaKey";
-        public const string Version = "1.6.2";
+        public const string Version = "1.6.3";
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\HaKey";
 
@@ -58,7 +58,14 @@ namespace HaKey
         public static string Install()
         {
             Directory.CreateDirectory(InstallDir);
-            if (!IsRunningInstalled) File.Copy(CurrentExe, InstalledExe, true);
+            // Bản cũ vừa được bảo thoát có thể chưa nhả file exe: chờ và thử lại tới 10 giây
+            if (!IsRunningInstalled)
+                for (int i = 0; ; i++)
+                {
+                    try { File.Copy(CurrentExe, InstalledExe, true); break; }
+                    catch (IOException) { if (i >= 40) throw; Thread.Sleep(250); }
+                    catch (UnauthorizedAccessException) { if (i >= 40) throw; Thread.Sleep(250); }
+                }
             CreateShortcut(StartMenuLink, InstalledExe);
             CreateShortcut(DesktopLink, InstalledExe);
             using (RegistryKey k = Registry.CurrentUser.CreateSubKey(UninstallKey))

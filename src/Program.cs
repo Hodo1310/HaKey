@@ -9,8 +9,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("HaKey")]
 [assembly: AssemblyProduct("HaKey")]
 [assembly: AssemblyDescription("Bộ gõ tiếng Việt tự nhận tiếng Anh")]
-[assembly: AssemblyVersion("1.6.2.0")]
-[assembly: AssemblyFileVersion("1.6.2.0")]
+[assembly: AssemblyVersion("1.6.3.0")]
+[assembly: AssemblyFileVersion("1.6.3.0")]
 
 namespace HaKey
 {
@@ -171,6 +171,7 @@ namespace HaKey
             RefreshTray();
             tray.Visible = true;
             Typer.Install();
+            WatchUserFiles();
 
             var t = new Thread(WaitSignals);
             t.IsBackground = true;
@@ -239,6 +240,41 @@ namespace HaKey
                 string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "HaKey-update");
                 if (System.IO.Directory.Exists(dir) && !Installer.CurrentExe.StartsWith(dir, StringComparison.OrdinalIgnoreCase))
                     System.IO.Directory.Delete(dir, true);
+            }
+            catch { }
+        }
+
+        // ---------- Sửa tay phan-mem.txt, go-tat.txt bằng Notepad lúc đang chạy: tự đọc lại ----------
+        System.IO.FileSystemWatcher userWatch;
+        readonly System.Windows.Forms.Timer reloadTimer = new System.Windows.Forms.Timer();
+
+        void WatchUserFiles()
+        {
+            try
+            {
+                System.IO.Directory.CreateDirectory(Settings.UserDir);
+                reloadTimer.Interval = 600;   // Notepad ghi file nhiều lần liền nhau: chờ ghi xong mới đọc
+                reloadTimer.Tick += delegate
+                {
+                    reloadTimer.Stop();
+                    if (Settings.ReloadUserFiles())
+                    {
+                        Typer.Reset();
+                        form.RefreshAll();
+                        Notify("Đã đọc lại danh sách phần mềm và gõ tắt.");
+                    }
+                };
+                userWatch = new System.IO.FileSystemWatcher(Settings.UserDir, "*.txt");
+                userWatch.NotifyFilter = System.IO.NotifyFilters.LastWrite | System.IO.NotifyFilters.FileName | System.IO.NotifyFilters.Size;
+                System.IO.FileSystemEventHandler on = delegate(object s, System.IO.FileSystemEventArgs e)
+                {
+                    string n = e.Name.ToLowerInvariant();
+                    if (n != "phan-mem.txt" && n != "go-tat.txt") return;
+                    try { form.BeginInvoke((MethodInvoker)delegate { reloadTimer.Stop(); reloadTimer.Start(); }); } catch { }
+                };
+                userWatch.Changed += on; userWatch.Created += on;
+                userWatch.Renamed += delegate(object s, System.IO.RenamedEventArgs e) { on(s, e); };
+                userWatch.EnableRaisingEvents = true;
             }
             catch { }
         }

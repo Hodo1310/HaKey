@@ -336,19 +336,9 @@ namespace HaKey
         /// Vẽ biểu tượng khay: ô đỏ chữ V (Việt) hoặc ô xám chữ E (Anh).
         public static Icon Tray(bool vi)
         {
-            int s = SystemInformation.SmallIconSize.Width;
-            using (var bmp = new Bitmap(s, s))
+            int s = SystemInformation.SmallIconSize.Width;   // đúng cỡ khay theo độ phóng màn hình (16, 20, 24...)
+            using (Bitmap bmp = Glyph.Draw(s, vi, false))   // nét hình học khớp điểm ảnh (src\Glyph.cs)
             {
-                using (Graphics g = Graphics.FromImage(bmp))
-                {
-                    g.SmoothingMode = SmoothingMode.AntiAlias;
-                    g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-                    using (GraphicsPath p = Theme.Round(new RectangleF(0, 0, s - 0.5f, s - 0.5f), s * 0.22f))
-                    using (var b = new SolidBrush(vi ? Theme.Vi : Theme.En)) g.FillPath(b, p);
-                    using (var f = new Font("Segoe UI", s * 0.66f, FontStyle.Bold, GraphicsUnit.Pixel))
-                    using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                        g.DrawString(vi ? "V" : "E", f, Brushes.White, new RectangleF(0, s * 0.03f, s, s), sf);
-                }
                 IntPtr h = bmp.GetHicon();
                 Icon ic = (Icon)Icon.FromHandle(h).Clone();
                 Native.DestroyIcon(h);

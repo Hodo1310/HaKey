@@ -7,7 +7,7 @@ set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
 if not exist "%CSC%" set CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe
 if not exist build mkdir build
 
-"%CSC%" /nologo /codepage:65001 /out:build\MakeIcon.exe /r:System.Drawing.dll tools\MakeIcon.cs || goto :err
+"%CSC%" /nologo /codepage:65001 /out:build\MakeIcon.exe /r:System.Drawing.dll tools\MakeIcon.cs src\Glyph.cs || goto :err
 build\MakeIcon.exe build\app.ico || goto :err
 
 "%CSC%" /nologo /codepage:65001 /out:build\Tests.exe tests\Tests.cs src\Engine.cs src\Lang.cs src\Charset.cs src\TextCase.cs || goto :err

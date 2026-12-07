@@ -61,6 +61,10 @@ namespace HaKey
         [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int val, int size);
         [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h, int id, uint mods, uint vk);
         [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
+        [DllImport("user32.dll")] public static extern UIntPtr SetTimer(IntPtr h, UIntPtr id, uint ms, IntPtr proc);
+        [StructLayout(LayoutKind.Sequential)]
+        public struct LASTINPUTINFO { public uint cbSize, dwTime; }
+        [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LASTINPUTINFO li);
     }
 
     /// Xử lý phím: giữ từ đang gõ, quyết định chữ hiện ra.
@@ -367,15 +371,15 @@ namespace HaKey
                 hookThreadId = Native.GetCurrentThreadId();
                 kbProc = KeyboardProc;
                 msProc = MouseProc;
-                IntPtr mod = Native.GetModuleHandle(null);
-                kbHook = Native.SetWindowsHookEx(Native.WH_KEYBOARD_LL, kbProc, mod, 0);
-                msHook = Native.SetWindowsHookEx(Native.WH_MOUSE_LL, msProc, mod, 0);
+                Hook();
                 winEventProc = OnForeground;
                 winEventHook = Native.SetWinEventHook(3 /* EVENT_SYSTEM_FOREGROUND */, 3, IntPtr.Zero, winEventProc, 0, 0, 0 /* OUTOFCONTEXT */);
+                Native.SetTimer(IntPtr.Zero, UIntPtr.Zero, 2000, IntPtr.Zero);   // canh hook mỗi 2 giây (WM_TIMER về luồng này)
                 ready.Set();
                 Native.MSG m;
                 while (Native.GetMessage(out m, IntPtr.Zero, 0, 0) > 0)
                 {
+                    if (m.message == 0x0113 /* WM_TIMER */ && m.hwnd == IntPtr.Zero) { WatchHooks(); continue; }
                     Native.TranslateMessage(ref m);
                     Native.DispatchMessage(ref m);
                 }
@@ -390,6 +394,37 @@ namespace HaKey
             hookThread.Start();
             ready.WaitOne(3000);
             StartCadWatch();
+        }
+
+        // ---------- Canh hook: Windows âm thầm gỡ hook nếu có lúc hook trả lời chậm (máy bận, ngủ dậy, khoá màn hình) ----------
+        // Mỗi lần hook chạy thì ghi giờ. Có phím hay chuột (GetLastInputInfo) sau lần hook chạy cuối mà hook không thấy
+        // thì hook đã bị gỡ: gắn lại. Gắn lại khi hook vẫn sống cũng không hại gì.
+        volatile int lastHookTick = Environment.TickCount;
+        int lastRehook;
+        public int Rehooks;
+
+        void Hook()
+        {
+            IntPtr mod = Native.GetModuleHandle(null);
+            kbHook = Native.SetWindowsHookEx(Native.WH_KEYBOARD_LL, kbProc, mod, 0);
+            msHook = Native.SetWindowsHookEx(Native.WH_MOUSE_LL, msProc, mod, 0);
+            lastHookTick = Environment.TickCount;
+        }
+
+        void WatchHooks()
+        {
+            var li = new Native.LASTINPUTINFO(); li.cbSize = (uint)Marshal.SizeOf(typeof(Native.LASTINPUTINFO));
+            if (!Native.GetLastInputInfo(ref li)) return;
+            int input = (int)li.dwTime, now = Environment.TickCount;
+            bool missed = input - lastHookTick > 1000 && now - input < 60000;
+            if (!missed && kbHook != IntPtr.Zero && msHook != IntPtr.Zero) return;
+            if (now - lastRehook < 5000) return;
+            lastRehook = now;
+            if (kbHook != IntPtr.Zero) Native.UnhookWindowsHookEx(kbHook);
+            if (msHook != IntPtr.Zero) Native.UnhookWindowsHookEx(msHook);
+            Hook();
+            Rehooks++;
+            ResetContext();
         }
 
         public void Uninstall()
@@ -420,6 +455,7 @@ namespace HaKey
 
         IntPtr MouseProc(int nCode, IntPtr wParam, IntPtr lParam)
         {
+            lastHookTick = Environment.TickCount;
             if (nCode >= 0)
             {
                 int m = wParam.ToInt32();
@@ -432,6 +468,7 @@ namespace HaKey
 
         IntPtr KeyboardProc(int nCode, IntPtr wParam, IntPtr lParam)
         {
+            lastHookTick = Environment.TickCount;
             if (nCode >= 0)
             {
                 if (pendingReset) DoReset();

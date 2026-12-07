@@ -1,4 +1,4 @@
-// Vẽ biểu tượng app.ico (16, 24, 32, 48, 64, 256 px) cho file exe.
+// Vẽ biểu tượng app.ico (16 đến 256 px) cho file exe.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -9,39 +9,8 @@ using System.IO;
 
 static class MakeIcon
 {
-    static GraphicsPath Round(RectangleF r, float rad)
-    {
-        var p = new GraphicsPath(); float d = rad * 2;
-        p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
-        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
-        p.CloseFigure(); return p;
-    }
-
-    static Bitmap Draw(int s)
-    {
-        var bmp = new Bitmap(s, s, PixelFormat.Format32bppArgb);
-        using (Graphics g = Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            g.Clear(Color.Transparent);
-            var r = new RectangleF(s * 0.03f, s * 0.03f, s * 0.94f, s * 0.94f);
-            using (GraphicsPath p = Round(r, s * 0.22f))
-            using (var b = new LinearGradientBrush(r, Color.FromArgb(239, 68, 68), Color.FromArgb(185, 28, 28), LinearGradientMode.ForwardDiagonal))
-                g.FillPath(b, p);
-            var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            using (var f = new Font("Segoe UI", s * 0.62f, FontStyle.Bold, GraphicsUnit.Pixel))
-                g.DrawString("V", f, Brushes.White, new RectangleF(-s * 0.06f, s * 0.0f, s, s), sf);
-            if (s >= 24)
-            {
-                var badge = new RectangleF(s * 0.56f, s * 0.56f, s * 0.38f, s * 0.38f);
-                using (var b = new SolidBrush(Color.FromArgb(30, 41, 59))) g.FillEllipse(b, badge);
-                using (var f = new Font("Segoe UI", s * 0.22f, FontStyle.Bold, GraphicsUnit.Pixel))
-                    g.DrawString("e", f, Brushes.White, new RectangleF(badge.X, badge.Y - s * 0.02f, badge.Width, badge.Height), sf);
-            }
-        }
-        return bmp;
-    }
+    // Hình vẽ ở src\Glyph.cs (dùng chung với biểu tượng khay): nét hình học khớp điểm ảnh, không dùng phông chữ.
+    static Bitmap Draw(int s) { return HaKey.Glyph.Draw(s, true, true); }
 
     static byte[] Dib(Bitmap bmp)
     {
@@ -58,7 +27,8 @@ static class MakeIcon
 
     static int Main(string[] args)
     {
-        int[] sizes = { 16, 24, 32, 48, 64, 256 };
+        // Đủ các cỡ Windows dùng ở độ phóng 100-200% (màn hình nền, thanh tác vụ, Start, Explorer)
+        int[] sizes = { 16, 20, 24, 32, 40, 48, 64, 96, 128, 256 };
         var images = new List<byte[]>();
         foreach (int s in sizes)
         {

@@ -233,6 +233,24 @@ namespace HaKey
             catch { }
         }
 
+        /// Đọc lại danh sách phần mềm và gõ tắt khi người dùng sửa tay file (Notepad) lúc HaKey đang chạy.
+        /// Trả về true nếu có thay đổi.
+        public static bool ReloadUserFiles()
+        {
+            bool changed = false;
+            try
+            {
+                string a = LoadTextFile(AppsFile, null);
+                if (a != null && a.Trim() != AppsText.Trim()) { SetAppsText(a); changed = true; }
+                string m = LoadTextFile(MacrosFile, null);
+                if (m != null && m.Trim() != MacrosText.Trim()) { SetMacrosText(m); changed = true; }
+            }
+            catch { }
+            return changed;
+        }
+
+        public static string UserDir { get { return Dir; } }
+
         /// Danh sách tên riêng: lần đầu dùng danh sách mặc định.
         public static void LoadNames()
         {
