@@ -65,6 +65,16 @@ namespace HaKey
         [StructLayout(LayoutKind.Sequential)]
         public struct LASTINPUTINFO { public uint cbSize, dwTime; }
         [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LASTINPUTINFO li);
+        [DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+        [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        public static extern bool QueryFullProcessImageName(IntPtr h, int flags, System.Text.StringBuilder name, ref int size);
+        [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+        [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint cmd);
+        public delegate bool EnumWindowsProc(IntPtr h, IntPtr l);
+        [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc f, IntPtr l);
+        [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int val, int size);
     }
 
     /// Xử lý phím: giữ từ đang gõ, quyết định chữ hiện ra.
@@ -131,6 +141,9 @@ namespace HaKey
         /// (Bấm biểu tượng khay thì cửa sổ đang chọn là thanh tác vụ, không ghi nhớ.)
         public void Toggle(bool fromHotkey)
         {
+            // Bấm phím tắt ngay sau khi chuyển cửa sổ: lấy đúng phần mềm đang dùng trước khi ghi nhớ
+            if (fromHotkey && Sender == null && hookThreadId != 0 && Native.GetCurrentThreadId() == hookThreadId)
+                SyncForeground(Native.GetForegroundWindow());
             Enabled = !Enabled;
             if (cadApp) { cadManual = true; cadAutoVi = false; }   // tự đổi trong AutoCAD: giữ đến khi xong lệnh
             if (fromHotkey && Settings.PerApp && currentApp != null && !gameApp && !cadApp && AppLearned != null) AppLearned(currentApp, Enabled);
@@ -146,6 +159,20 @@ namespace HaKey
         readonly Dictionary<uint, string> procNames = new Dictionary<uint, string>();
         static readonly string OwnProcess = Process.GetCurrentProcess().ProcessName.ToLowerInvariant();
 
+        /// Tên file chạy (không .exe, viết thường) của tiến trình, đọc thẳng bằng QueryFullProcessImageName.
+        public static string FastProcessName(uint pid)
+        {
+            IntPtr h = Native.OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
+            if (h == IntPtr.Zero) return null;
+            try
+            {
+                var sb = new System.Text.StringBuilder(1024); int n = sb.Capacity;
+                if (!Native.QueryFullProcessImageName(h, 0, sb, ref n)) return null;
+                return System.IO.Path.GetFileNameWithoutExtension(sb.ToString()).ToLowerInvariant();
+            }
+            finally { Native.CloseHandle(h); }
+        }
+
         string ProcessNameOf(IntPtr hwnd)
         {
             uint pid;
@@ -153,7 +180,8 @@ namespace HaKey
             if (pid == 0) return null;
             string name;
             if (procNames.TryGetValue(pid, out name)) return name;
-            try { name = Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant(); } catch { name = null; }
+            name = FastProcessName(pid);   // chạy trong hook nên phải nhanh: không quét cả danh sách tiến trình
+            if (name == null) { try { name = Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant(); } catch { name = null; } }
             if (procNames.Count > 200) procNames.Clear();
             procNames[pid] = name;
             return name;
@@ -161,7 +189,19 @@ namespace HaKey
 
         void OnForeground(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
         {
+            SyncForeground(hwnd);
+        }
+
+        /// Đổi cửa sổ: xoá từ đang gõ dở, đổi Việt/Anh theo phần mềm. Gọi ở mỗi phím (đồng bộ, trước khi xử lý phím)
+        /// và khi Windows báo đổi cửa sổ. Tín hiệu của Windows đến chậm hơn phím đầu tiên nếu gõ ngay sau khi chuyển
+        /// cửa sổ, nên cửa sổ đã xử lý rồi thì bỏ qua, không xoá mất chữ đang gõ.
+        IntPtr fgWindow = IntPtr.Zero;
+        void SyncForeground(IntPtr hwnd)
+        {
+            if (hwnd == fgWindow) return;
+            fgWindow = hwnd;
             ResetContext();
+            if (hwnd == IntPtr.Zero) return;
             string app = ProcessNameOf(hwnd);
             if (app == null || app == OwnProcess || app == "explorer" || app == "shellexperiencehost" || app == "searchhost") { currentApp = null; gameApp = false; cadApp = false; return; }
             if (app == currentApp) return;   // cửa sổ khác của cùng phần mềm (hộp thoại, khung sửa chữ AutoCAD): giữ nguyên chế độ
@@ -528,6 +568,7 @@ namespace HaKey
             if (ctrl || alt || win) { ResetContext(); return false; }
 
             IntPtr fg = Sender != null ? IntPtr.Zero : Native.GetForegroundWindow();
+            if (Sender == null) SyncForeground(fg);
             if (fg != lastWindow) { ResetContext(); lastWindow = fg; }
             bool chatEnd = false;
             if (InGame && vk == VK_ESCAPE && Enabled) { GameChat(false); return false; }

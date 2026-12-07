@@ -547,23 +547,30 @@ namespace HaKey
         /// Phần mềm đang mở cửa sổ (tên file chạy viết thường → tiêu đề cửa sổ), bỏ HaKey và phần vỏ Windows.
         static SortedDictionary<string, string> RunningApps()
         {
+            // Duyệt mọi cửa sổ đang hiện (không dùng Process.MainWindowHandle: phần mềm nhiều tiến trình như Claude,
+            // ChatGPT, Zalo hay báo trống nên lúc có lúc không trong danh sách). Tên phần mềm lấy như lúc bắt phím.
             var d = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             string own = System.Diagnostics.Process.GetCurrentProcess().ProcessName.ToLowerInvariant();
-            foreach (var p in System.Diagnostics.Process.GetProcesses())
+            var names = new Dictionary<uint, string>();
+            Native.EnumWindows(delegate(IntPtr h, IntPtr l)
             {
                 try
                 {
-                    if (p.MainWindowHandle == IntPtr.Zero) continue;
-                    string title = p.MainWindowTitle;
-                    if (string.IsNullOrEmpty(title)) continue;
-                    string name = p.ProcessName.ToLowerInvariant();
-                    if (name == own || name == "explorer" || name == "shellexperiencehost" || name == "searchhost"
-                        || name == "textinputhost" || name == "applicationframehost") continue;
-                    if (!d.ContainsKey(name)) d[name] = title;
+                    if (!Native.IsWindowVisible(h) || Native.GetWindow(h, 4 /* GW_OWNER */) != IntPtr.Zero) return true;
+                    int cloaked;
+                    if (Native.DwmGetWindowAttribute(h, 14 /* DWMWA_CLOAKED */, out cloaked, 4) == 0 && cloaked != 0) return true;
+                    var sb = new System.Text.StringBuilder(256);
+                    if (Native.GetWindowText(h, sb, 256) == 0) return true;
+                    uint pid; Native.GetWindowThreadProcessId(h, out pid);
+                    string name;
+                    if (!names.TryGetValue(pid, out name)) { name = Typer.FastProcessName(pid); names[pid] = name; }
+                    if (name == null || name == own || name == "explorer" || name == "shellexperiencehost" || name == "searchhost"
+                        || name == "textinputhost" || name == "applicationframehost" || name == "systemsettings") return true;
+                    if (!d.ContainsKey(name)) d[name] = sb.ToString();
                 }
                 catch { }
-                finally { p.Dispose(); }
-            }
+                return true;
+            }, IntPtr.Zero);
             return d;
         }
 
