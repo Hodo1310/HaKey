@@ -1,9 +1,14 @@
 # Biên dịch và chạy kiểm thử trên Windows mỗi lần đẩy mã lên GitHub.
+# Khi đẩy thẻ v* (ví dụ v1.6.4) và đã có bản phát hành nháp cùng tên:
+# gắn HaKey.exe vừa dựng vào bản đó rồi công bố, để các máy tự cập nhật.
 name: Build
 
 on:
   push:
   pull_request:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -17,3 +22,11 @@ jobs:
         with:
           name: HaKey
           path: HaKey.exe
+      - name: Gắn HaKey.exe vào bản phát hành
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$GITHUB_REF_NAME" HaKey.exe --clobber --repo "$GITHUB_REPOSITORY"
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest --repo "$GITHUB_REPOSITORY"
