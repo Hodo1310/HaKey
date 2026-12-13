@@ -56,7 +56,7 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             TAG="$GITHUB_REF_NAME"
             if gh release view "$TAG" > /dev/null 2>&1; then attach "$TAG"
-            else gh release create "$TAG" out/HaKey.exe --title "HaKey ${TAG#v}" --notes-from-tag --verify-tag
+            else gh release create "$TAG" out/HaKey.exe --title "HaKey ${TAG#v} - Bộ gõ tiếng Việt" --notes-from-tag --verify-tag
             fi
             exit 0
           fi
@@ -71,5 +71,5 @@ jobs:
             exit 0
           fi
           git log -1 --format=%B | grep -v '^Co-Authored-By:' > notes.txt
-          gh release create "v$VER" out/HaKey.exe --target "$GITHUB_SHA" --title "HaKey $VER" --notes-file notes.txt
+          gh release create "v$VER" out/HaKey.exe --target "$GITHUB_SHA" --title "HaKey $VER - Bộ gõ tiếng Việt" --notes-file notes.txt
           echo "Đã phát hành v$VER."
