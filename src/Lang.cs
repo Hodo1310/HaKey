@@ -33,7 +33,7 @@ namespace HaKey
             goes does toes hoes days pays says guys buys
             gets pets kits sits pits puts dots gaps maps tips chips pics pins bins sins tens tons cons moms
             deer peer cheer goo gas pens
-            lisp post posts most dust gist norm term terms hex busy horse major town turn virus burn");
+            lisp exe dist rar post posts most dust gist norm term terms hex busy horse major town turn virus burn");
 
         // Từ tiếng Anh trùng với chữ Việt hay dùng: xét từ đứng trước, mặc định giữ tiếng Việt.
         public static readonly HashSet<string> WeakEn = Make(@"
@@ -98,7 +98,7 @@ namespace HaKey
         static bool KnownEn(string w) { return StrongEn.Contains(w) || WeakEn.Contains(w) || StopEn.Contains(w) || UserEn.Contains(w); }
 
         /// Chữ trả lại khi từ là tiếng Anh. Gõ đúp phím dấu để huỷ dấu như UniKey thì bỏ một phím:
-        /// lipss → lips, lissp → lisp. Chữ đúp thật của tiếng Anh (boss, miss, passport, error) giữ nguyên.
+        /// lipss → lips, lissp → lisp, exex → exe. Chữ đúp thật của tiếng Anh (boss, miss, passport, error) giữ nguyên.
         static string EnglishText(Composer c, string lr)
         {
             bool cons;
@@ -106,7 +106,7 @@ namespace HaKey
             if (one == null) return c.RawText;
             if (cons) return one;
             // Cặp phím ở cuối từ (boss, ass, staff) là chữ đúp thật; ở giữa từ thì chỉ bỏ khi ra từ tiếng Anh quen (lissp → lisp)
-            if (!c.CancelAtEnd && KnownEn(one.ToLowerInvariant()) && !KnownEn(lr)) return one;
+            if (!(c.CancelAtEnd && c.CancelAdjacent) && KnownEn(one.ToLowerInvariant()) && !KnownEn(lr)) return one;
             return c.RawText;
         }
 

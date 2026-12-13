@@ -134,6 +134,7 @@ static class Tests
         Eq("file lisp", "file lisp");
         Eq("suwar lisp", "sửa lisp");
         Eq("lipss lissp lisst", "lips lisp list");
+        Eq("HaKey.exe exe exex", "HaKey.exe exe exe");
         Eq("boss miss ass class staff passport error", "boss miss ass class staff passport error");
         // Từ Anh trùng chữ Việt hay dùng: đứng sau từ tiếng Anh thì giữ tiếng Anh, không thì tiếng Việt
         Eq("file list best cost", "file list best cost");

@@ -286,16 +286,20 @@ namespace HaKey
         public void FeedAll(string keys) { foreach (char k in keys) Feed(k); }
 
         /// Gõ đúp phím dấu thanh để huỷ dấu (lips + s, lis + s) như UniKey: phím đã gõ bỏ đi một phím.
-        /// Trả về null nếu từ không có hai phím dấu gõ liền nhau. afterConsonant: trước cặp phím là phụ âm
+        /// Trả về null nếu từ không có phím huỷ dấu. afterConsonant: trước cặp phím là phụ âm
         /// (lipss): tiếng Anh không có từ như vậy nên chắc chắn là huỷ dấu. Trước cặp phím là nguyên âm (boss, miss, passport)
         /// thì có thể là chữ đúp thật của tiếng Anh, Lang tự xét.
         public bool CancelAtEnd { get { return cancelAt == Raw.Length - 1; } }
+        public bool CancelAdjacent
+        {
+            get { return cancelAt >= 1 && cancelAt < Raw.Length && char.ToLowerInvariant(Raw[cancelAt - 1]) == char.ToLowerInvariant(Raw[cancelAt]); }
+        }
 
         public string WithoutCancel(out bool afterConsonant)
         {
             afterConsonant = false;
             if (Method != InputMethod.Telex || cancelAt < 1 || cancelAt >= Raw.Length) return null;
-            if (char.ToLowerInvariant(Raw[cancelAt - 1]) != char.ToLowerInvariant(Raw[cancelAt])) return null;
+            if (!CancelAdjacent) return Raw.ToString().Remove(cancelAt, 1);   // exex: phím huỷ không liền phím dấu, Lang tự xét
             if (cancelAt >= 2)
             {
                 char p = char.ToLowerInvariant(Raw[cancelAt - 2]);
