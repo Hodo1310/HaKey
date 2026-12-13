@@ -32,14 +32,16 @@ namespace HaKey
             more core bore sore tore lore pore chore here mere those nose rose hose pose dose chose
             goes does toes hoes days pays says guys buys
             gets pets kits sits pits puts dots gaps maps tips chips pics pins bins sins tens tons cons moms
-            deer peer cheer goo gas pens");
+            deer peer cheer goo gas pens
+            lisp post posts most dust gist norm term terms hex busy horse major town turn virus burn");
 
         // Từ tiếng Anh trùng với chữ Việt hay dùng: xét từ đứng trước, mặc định giữ tiếng Việt.
         public static readonly HashSet<string> WeakEn = Make(@"
             its bus car tar air hair chair sir nor tax max mix six sex too moon noon been teen queen beer bee lee loo boo
             bow cow low vow tow mow sow lose there these bits chef
             cats hats bats mats rats chats hits nuts cuts huts lots bots sets nets bets lets
-            bans cans tins lens caps tops cups docs macs songs hangs bangs rays lays");
+            bans cans tins lens caps tops cups docs macs songs hangs bangs rays lays
+            list best last past cast vast must bust rust trust host cost lost mist cars bars arm rest sense");
 
         // Từ tiếng Anh không dấu, gặp là biết đang viết tiếng Anh.
         static readonly HashSet<string> StopEn = Make(@"
@@ -88,9 +90,24 @@ namespace HaKey
             else en = false;
 
             d.English = en;
-            d.Text = en ? d.Raw : d.Viet;
+            d.Text = en ? EnglishText(c, lr) : d.Viet;
             d.Ambiguous = c.AutoEnglish && (en || split != null || StrongEn.Contains(lr) || WeakEn.Contains(lr) || UserVi.Contains(lr) || UserVi.Contains(lv));
             return d;
+        }
+
+        static bool KnownEn(string w) { return StrongEn.Contains(w) || WeakEn.Contains(w) || StopEn.Contains(w) || UserEn.Contains(w); }
+
+        /// Chữ trả lại khi từ là tiếng Anh. Gõ đúp phím dấu để huỷ dấu như UniKey thì bỏ một phím:
+        /// lipss → lips, lissp → lisp. Chữ đúp thật của tiếng Anh (boss, miss, passport, error) giữ nguyên.
+        static string EnglishText(Composer c, string lr)
+        {
+            bool cons;
+            string one = c.WithoutCancel(out cons);
+            if (one == null) return c.RawText;
+            if (cons) return one;
+            // Cặp phím ở cuối từ (boss, ass, staff) là chữ đúp thật; ở giữa từ thì chỉ bỏ khi ra từ tiếng Anh quen (lissp → lisp)
+            if (!c.CancelAtEnd && KnownEn(one.ToLowerInvariant()) && !KnownEn(lr)) return one;
+            return c.RawText;
         }
 
         /// Ngôn ngữ của từ vừa gõ, để xét ngữ cảnh cho từ tiếp theo.

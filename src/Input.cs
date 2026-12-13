@@ -146,12 +146,16 @@ namespace HaKey
                 SyncForeground(Native.GetForegroundWindow());
             Enabled = !Enabled;
             if (cadApp) { cadManual = true; cadAutoVi = false; }   // tự đổi trong AutoCAD: giữ đến khi xong lệnh
-            if (fromHotkey && Settings.PerApp && currentApp != null && !gameApp && !cadApp && AppLearned != null) AppLearned(currentApp, Enabled);
+            // Đổi ở phần mềm không có trong danh sách (hoặc bấm biểu tượng khay): đó là chế độ của người dùng, các phần mềm
+            // khác không có trong danh sách dùng theo. Đổi trong phần mềm có trong danh sách thì chỉ tạm cho lần dùng đó.
+            if (!AppListed(currentApp)) Settings.UserVi = Enabled;
             if (Toggled != null) Toggled();
         }
 
-        // ---------- Nhớ Việt/Anh theo phần mềm ----------
-        public event Action<string, bool> AppLearned;   // (tên phần mềm, gõ tiếng Việt?)
+        // ---------- Việt/Anh theo phần mềm ----------
+        // Phần mềm có trong danh sách (phan-mem.txt) thì tự đổi theo danh sách. Phần mềm khác dùng chế độ người dùng tự chọn
+        // gần nhất (Settings.UserVi), không bị mang theo chế độ của phần mềm trước (AutoCAD, game, cmd đang ở tiếng Anh).
+        // Bấm phím tắt không tự thêm phần mềm vào danh sách: muốn đặt thì dùng nút "Chọn phần mềm đang mở".
         public event Action AppSwitched;                // đã tự đổi chế độ vì chuyển sang phần mềm khác
         volatile string currentApp;
         Native.WinEventProc winEventProc;
@@ -217,14 +221,23 @@ namespace HaKey
             // Quay lại AutoCAD giữa lúc đang sửa chữ (Alt+Tab ra xem tài liệu): lệnh cũ vẫn chạy, dùng lại kết luận lúc lệnh bắt đầu
             cadInCommand = false; cadResume = true; cadDblClick = false; cadTyped.Length = 0;
             cadTypingCmd = false; cadDecided = false; cadAutoVi = false; cadManual = false;
+            if (!Settings.PerApp) return;
             bool vi;
-            if (Settings.PerApp && Settings.AppModes.TryGetValue(app, out vi) && vi != Settings.Enabled)
+            if (!Settings.AppModes.TryGetValue(app, out vi)) vi = Settings.UserVi;
+            if (vi != Settings.Enabled)
             {
                 Settings.Enabled = vi;
                 DoReset();
                 if (AppSwitched != null) AppSwitched();
             }
         }
+
+        /// Phần mềm có dòng riêng trong danh sách (English, Việt, Game, CAD).
+        static bool AppListed(string app)
+        {
+            return app != null && Settings.PerApp && Settings.AppModes.ContainsKey(app);
+        }
+        public string CurrentApp { get { return currentApp; } }
 
         // ---------- Kiểu Game: Enter mở khung chat → tiếng Việt; Enter gửi hoặc Esc → tiếng Anh ----------
         volatile bool gameApp;
@@ -499,7 +512,8 @@ namespace HaKey
             if (nCode >= 0)
             {
                 int m = wParam.ToInt32();
-                if (m == Native.WM_LBUTTONDOWN || m == Native.WM_RBUTTONDOWN || m == Native.WM_MBUTTONDOWN) ResetContext();
+                if (m == Native.WM_LBUTTONDOWN || m == Native.WM_RBUTTONDOWN || m == Native.WM_MBUTTONDOWN) { OnMouseButton(); ResetContext(); }
+                else if (m == 0x020A || m == 0x020E) OnMouseButton();   // lăn chuột (Ctrl+Shift+lăn để phóng to, cuộn ngang)
                 if (m == Native.WM_LBUTTONDOWN && InCad)   // MSLLHOOKSTRUCT: pt.x, pt.y, mouseData, flags, time
                     CadMouseDown(Marshal.ReadInt32(lParam, 0), Marshal.ReadInt32(lParam, 4), Marshal.ReadInt32(lParam, 16));
             }
@@ -538,6 +552,15 @@ namespace HaKey
         static bool IsShift(int vk) { return vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT; }
         static bool IsAlt(int vk) { return vk == VK_MENU || vk == VK_LMENU || vk == VK_RMENU; }
 
+        public bool TestKeyUp(int vk) { return OnKeyUp(vk); }
+        public void TestMouseDown() { OnMouseButton(); }
+
+        /// Bấm chuột lúc đang giữ Ctrl hay Shift (chọn nhiều đối tượng, Ctrl+Shift+bấm) thì nhả phím không đổi Việt/Anh.
+        void OnMouseButton()
+        {
+            if (ctrlHeld || shiftHeld) comboSpoiled = true;
+        }
+
         bool OnKeyUp(int vk)
         {
             if (IsCtrl(vk) || IsShift(vk))
@@ -554,6 +577,9 @@ namespace HaKey
         {
             if (IsCtrl(vk) || IsShift(vk))
             {
+                // Phím kia lấy theo trạng thái thật của bàn phím: sau Ctrl+Alt+Del, khoá máy hay cửa sổ quyền Admin,
+                // HaKey không thấy lúc nhả Ctrl, nếu tin cờ cũ thì bấm Shift một mình cũng đổi Việt/Anh.
+                if (IsCtrl(vk)) shiftHeld = Down(VK_SHIFT); else ctrlHeld = Down(VK_CONTROL);
                 if (!ctrlHeld && !shiftHeld) comboSpoiled = false;
                 if (IsCtrl(vk)) ctrlHeld = true; else shiftHeld = true;
                 if (ctrlHeld && shiftHeld) comboArmed = true;

@@ -426,10 +426,10 @@ namespace HaKey
 
             // Nhớ Việt/Anh theo phần mềm
             Card c1 = NewCard(page, 16, 152, W - 32, 118);
-            Lbl(c1, "Nhớ Việt/Anh theo phần mềm", 16, 9, 300, 22, Theme.Font(10f, FontStyle.Bold), Theme.Text);
+            Lbl(c1, "Việt/Anh theo phần mềm", 16, 9, 300, 22, Theme.Font(10f, FontStyle.Bold), Theme.Text);
             tPerApp = Put(c1, new ToggleSwitch(), W - 32 - 16 - 44, 9, 44, 24);
             tPerApp.Changed += delegate { Settings.PerApp = tPerApp.Checked; Changed(); };
-            Lbl(c1, "Đổi Việt/Anh bằng phím tắt trong phần mềm nào, lần sau vào lại phần mềm đó bộ gõ tự chuyển theo.",
+            Lbl(c1, "Phần mềm trong danh sách tự đổi theo danh sách. Phần mềm khác gõ theo chế độ bạn tự chọn bằng phím tắt.",
                 16, 34, W - 64, 36, Theme.Font(8.5f), Theme.Muted);
             appsSummary = Lbl(c1, "", 16, 70, W - 64, 20, Theme.Font(8.5f), Theme.Text);
             appsSummary.AutoEllipsis = true;

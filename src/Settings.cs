@@ -11,6 +11,9 @@ namespace HaKey
         public static InputMethod Method = InputMethod.Telex;
         public static Charset Charset = Charset.Unicode;
         public static bool Enabled = true;
+        /// Chế độ người dùng tự chọn (phím tắt hoặc biểu tượng khay ở phần mềm không có trong danh sách).
+        /// Phần mềm không có trong danh sách dùng chế độ này.
+        public static bool UserVi = true;
         public static bool AutoEnglish = true;
         public static bool ModernTone = false;
         public static bool Startup = true;
@@ -190,6 +193,7 @@ namespace HaKey
         public static void Load()
         {
             MigrateFromOldName();
+            bool userViRead = false;   // bản cũ chưa có user_vi: lấy theo enabled
             try
             {
                 if (File.Exists(ConfigFile))
@@ -205,7 +209,8 @@ namespace HaKey
                         {
                             case "method": Method = (InputMethod)n; break;
                             case "charset": Charset = (Charset)n; break;
-                            case "enabled": Enabled = b; break;
+                            case "enabled": Enabled = b; if (!userViRead) UserVi = b; break;
+                            case "user_vi": UserVi = b; userViRead = true; break;
                             case "auto_english": AutoEnglish = b; break;
                             case "modern_tone": ModernTone = b; break;
                             case "startup": Startup = b; break;
@@ -302,6 +307,7 @@ namespace HaKey
                 var sb = new StringBuilder();
                 sb.AppendLine("method=" + (int)Method);
                 sb.AppendLine("charset=" + (int)Charset);
+                sb.AppendLine("user_vi=" + B(UserVi));
                 sb.AppendLine("enabled=" + B(Enabled));
                 sb.AppendLine("auto_english=" + B(AutoEnglish));
                 sb.AppendLine("modern_tone=" + B(ModernTone));

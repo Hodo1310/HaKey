@@ -246,6 +246,7 @@ namespace HaKey
         public bool RawMode;      // đã chuyển sang giữ nguyên phím (tiếng Anh)
         public bool Transformed;  // có phím nào đã biến thành dấu
         string literal = "";      // phím đã bị gõ đúp để huỷ, từ đó coi là chữ thường
+        int cancelAt = -1;        // vị trí (trong Raw) của phím dấu thanh gõ lần hai để huỷ dấu
         public readonly InputMethod Method;
         public readonly bool Modern, AutoEnglish;
 
@@ -263,7 +264,10 @@ namespace HaKey
             {
                 if (!RawMode) return Render();
                 string split = TrySplit();
-                return split ?? Raw.ToString();
+                if (split != null) return split;
+                bool cons;
+                string one = WithoutCancel(out cons);
+                return one != null && cons ? one : Raw.ToString();
             }
         }
 
@@ -281,10 +285,29 @@ namespace HaKey
 
         public void FeedAll(string keys) { foreach (char k in keys) Feed(k); }
 
+        /// Gõ đúp phím dấu thanh để huỷ dấu (lips + s, lis + s) như UniKey: phím đã gõ bỏ đi một phím.
+        /// Trả về null nếu từ không có hai phím dấu gõ liền nhau. afterConsonant: trước cặp phím là phụ âm
+        /// (lipss): tiếng Anh không có từ như vậy nên chắc chắn là huỷ dấu. Trước cặp phím là nguyên âm (boss, miss, passport)
+        /// thì có thể là chữ đúp thật của tiếng Anh, Lang tự xét.
+        public bool CancelAtEnd { get { return cancelAt == Raw.Length - 1; } }
+
+        public string WithoutCancel(out bool afterConsonant)
+        {
+            afterConsonant = false;
+            if (Method != InputMethod.Telex || cancelAt < 1 || cancelAt >= Raw.Length) return null;
+            if (char.ToLowerInvariant(Raw[cancelAt - 1]) != char.ToLowerInvariant(Raw[cancelAt])) return null;
+            if (cancelAt >= 2)
+            {
+                char p = char.ToLowerInvariant(Raw[cancelAt - 2]);
+                afterConsonant = p >= 'a' && p <= 'z' && !Viet.IsVowelBase(p);
+            }
+            return Raw.ToString().Remove(cancelAt, 1);
+        }
+
         /// Nạp lại từ chữ đã hiện trên màn hình (dùng khi xoá lùi).
         public void LoadText(string text, bool rawMode)
         {
-            L.Clear(); Raw.Length = 0; Raw.Append(text); Tone = 0; RawMode = rawMode; Transformed = false; literal = "";
+            L.Clear(); Raw.Length = 0; Raw.Append(text); Tone = 0; RawMode = rawMode; Transformed = false; literal = ""; cancelAt = -1;
             foreach (char ch in text)
             {
                 char b; int m, t; bool up;
@@ -335,7 +358,7 @@ namespace HaKey
         int SetTone(char key, int t)
         {
             if (literal.IndexOf(key) >= 0 || !HasVowel()) return 0;
-            if (Tone == t) { Tone = 0; literal += key; return 2; }
+            if (Tone == t) { Tone = 0; literal += key; if (cancelAt < 0) cancelAt = Raw.Length - 1; return 2; }
             Tone = t; return 1;
         }
 
@@ -508,7 +531,30 @@ namespace HaKey
         public string TrySplit()
         {
             if (!AutoEnglish) return null;
+            splitStrong = HasStrongMark();
             return SplitRaw(Raw.ToString(), 0);
+        }
+
+        bool splitStrong;
+
+        /// Có phím chỉ người gõ tiếng Việt mới bấm: aa, ee, oo, dd, w sau nguyên âm (Telex) hoặc số 6 7 8 9 (VNI).
+        /// Chỉ có dấu thanh (s f r x j) thì có thể là từ tiếng Anh như desk, task, assist, where: không tách thành hai chữ Việt.
+        public bool HasStrongMark()
+        {
+            string r = Raw.ToString().ToLowerInvariant();
+            if (Method == InputMethod.VNI)
+            {
+                foreach (char c in r) if (c >= '6' && c <= '9') return true;
+                return false;
+            }
+            for (int i = 1; i < r.Length; i++)
+            {
+                char a = r[i - 1], b = r[i];
+                if (a == b && (b == 'a' || b == 'e' || b == 'o' || b == 'd')) return true;
+                // w sau nguyên âm (ư ơ ă), trừ khi là phím cuối: từ Anh như narrow, below, show, law cũng kết thúc bằng ow, aw
+                if (b == 'w' && i < r.Length - 1 && (a == 'a' || a == 'o' || a == 'u')) return true;
+            }
+            return false;
         }
 
         string SplitRaw(string raw, int depth)
@@ -535,6 +581,7 @@ namespace HaKey
             // Số dính liền sau chữ (phair3x185 → phải3x185): giữ chữ Việt, phần từ số trở đi để nguyên phím
             if (Method == InputMethod.Telex && f >= '0' && f <= '9') return tail;
             if (f < 'a' || f > 'z' || Viet.IsVowelBase(f) || f == 'w') return null;   // phần sau phải mở đầu bằng phụ âm
+            if (!splitStrong) return null;   // chỉ có dấu thanh: có thể là tiếng Anh (desk, task, assist), không tách
             if (tail.Length == 1) return "bklqv".IndexOf(f) >= 0 ? tail : null;   // không lấy d: đuôi -ed (tested)
             string lt = tail.ToLowerInvariant();
             if (Method == InputMethod.Telex && System.Text.RegularExpressions.Regex.IsMatch(lt, "^[^aeiouy]+[aeo]rs?$")) return null;

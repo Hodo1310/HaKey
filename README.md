@@ -17,9 +17,10 @@ Bộ gõ tiếng Việt cho Windows. Gõ lẫn tiếng Anh trong câu tiếng Vi
 - Hai chữ gõ dính nhau vẫn tách đúng: `chuwxk` ra chữk, `luoonhieenr` ra luônhiển.
 - Chữ viết tắt có đ được giữ: `hdd` ra hđ, `cddt` ra cđt.
 - Số gõ dính sau chữ không làm mất dấu.
+- Gõ đúp phím dấu để bỏ dấu như UniKey: `lipss` ra lips, `lissp` ra lisp.
 
 **Tự nhận tiếng Anh**
-- Gõ từ tiếng Anh thì bộ gõ trả lại đúng phím đã gõ, không chèn dấu: meeting, file, test, user.
+- Gõ từ tiếng Anh thì bộ gõ trả lại đúng phím đã gõ, không chèn dấu: meeting, file, test, user, desk, task, lisp.
 - Từ gõ kiểu nào cũng có nghĩa (max và mã, car và cả) thì bộ gõ xem từ đứng trước là Anh hay Việt.
 - Bộ gõ chọn sai thì bấm vào từ đó trong tab Anh ↔ Việt, lần sau nó nhớ.
 
@@ -27,8 +28,9 @@ Bộ gõ tiếng Việt cho Windows. Gõ lẫn tiếng Anh trong câu tiếng Vi
 - Tự viết hoa chữ đầu câu, sau dấu chấm, chấm than, chấm hỏi và sau Enter.
 - Backspace lùi đúng phím vừa gõ: Đăng lùi một lần thành Đang.
 
-**Nhớ Việt hay Anh theo từng phần mềm**
-- Đổi chế độ bằng phím tắt trong phần mềm nào thì lần sau vào lại phần mềm đó bộ gõ tự chuyển.
+**Việt hay Anh theo từng phần mềm**
+- Phần mềm có trong danh sách thì bộ gõ tự đổi theo danh sách. Phần mềm khác gõ theo chế độ bạn tự chọn bằng phím tắt, không bị mang theo chế độ của phần mềm trước (rời AutoCAD hay game đang ở tiếng Anh thì sang Word vẫn gõ tiếng Việt).
+- Bấm phím tắt trong một phần mềm có trong danh sách chỉ đổi tạm lần đó, không ghi đè danh sách.
 - cmd, PowerShell và Windows Terminal mặc định gõ tiếng Anh, gõ lệnh không bị dính dấu.
 - AutoCAD mặc định dùng kiểu CAD: gõ lệnh bằng tiếng Anh, sửa chữ MTEXT, TEXT thì gõ tiếng Việt.
 - Muốn đặt trước thì mở phần mềm lên, vào tab Cài đặt, bấm "Chọn phần mềm đang mở" rồi chọn English, Việt, Game hoặc CAD.
@@ -43,7 +45,7 @@ Bộ gõ tiếng Việt cho Windows. Gõ lẫn tiếng Anh trong câu tiếng Vi
 - Đổi được chữ HOA, chữ thường, hoa đầu câu, hoa mỗi từ và bỏ dấu. Chữ viết tắt (UBND, TCVN) và tên riêng trong danh sách (Hà Nội, Sông Đà) được giữ nguyên.
 
 **Khác**
-- Ctrl+Shift hoặc Alt+Z để đổi giữa tiếng Việt và tiếng Anh.
+- Ctrl+Shift hoặc Alt+Z để đổi giữa tiếng Việt và tiếng Anh. Giữ Ctrl+Shift mà bấm chuột hay phím khác thì không đổi.
 - Tự báo khi có bản mới, bấm một nút là tải và cài.
 - Windows có lúc âm thầm gỡ phần bắt phím của bộ gõ (máy bận, ngủ dậy, khoá màn hình). HaKey tự kiểm tra mỗi 2 giây và gắn lại, không phải tắt bật lại.
 

@@ -167,12 +167,7 @@ namespace HaKey
                 }
                 catch { }
             };
-            // Đổi Việt/Anh bằng phím tắt trong một phần mềm → nhớ cho phần mềm đó
-            Typer.AppLearned += delegate(string app, bool vi)
-            {
-                try { form.BeginInvoke((MethodInvoker)delegate { Settings.RememberApp(app, vi); form.RefreshAll(); }); } catch { }
-            };
-            // Chuyển sang phần mềm đã nhớ → bộ gõ tự đổi chế độ
+            // Chuyển sang phần mềm khác → bộ gõ tự đổi chế độ theo danh sách, hoặc về chế độ người dùng tự chọn
             Typer.AppSwitched += delegate
             {
                 try

@@ -6,7 +6,7 @@ using HaKey;
 static class HookTests
 {
     static StringBuilder screen = new StringBuilder();
-    static bool shift;
+    static bool shift, ctrl;
     static int pass, fail;
 
     static char VkChar(int vk)
@@ -112,6 +112,13 @@ static class HookTests
         else { fail++; Console.WriteLine("SAI  [CAD] " + keys.Replace("\n", "⏎") + "  =>  " + got.Replace("\n", "⏎") + (Settings.Enabled == endVi ? "" : " (sai chế độ cuối)") + "   (cần: " + expect.Replace("\n", "⏎") + ")"); }
     }
 
+    static void Check(string name, Func<bool> test)
+    {
+        bool ok;
+        try { ok = test(); } catch (Exception e) { ok = false; name += " (" + e.Message + ")"; }
+        if (ok) pass++; else { fail++; Console.WriteLine("SAI  " + name); }
+    }
+
     static void Eq(string keys, string expect, InputMethod m = InputMethod.Telex, Charset cs = Charset.Unicode)
     {
         string got = Run(keys, m, cs);
@@ -123,7 +130,7 @@ static class HookTests
     static int Main()
     {
         Console.OutputEncoding = Encoding.UTF8;
-        Typer.Down = vk => vk == 0x10 && shift;
+        Typer.Down = vk => (vk == 0x10 && shift) || (vk == 0x11 && ctrl);
         Typer.Sender = (bs, text, vk) =>
         {
             screen.Length = Math.Max(0, screen.Length - bs);
@@ -149,6 +156,9 @@ static class HookTests
         Eq("DDangw<", "Đăn");
         undo = true;
         Eq("hdd k thanhf chuwx dd dc ", "hđ k thành chữ đ dc ");
+        // Gõ đúp phím dấu để huỷ như UniKey, từ Anh không bị tách thành chữ Việt
+        Eq("lisp lipss lissp desk ", "lisp lips lisp desk ");
+        Eq("lipss<s ", "lips ");
         Eq("cddt hdd ", "cđt hđ ", InputMethod.Telex, Charset.TCVN3);
         Eq("chuwxk luoonhieenr ", "chữk luônhiển ");
         // Tự viết hoa đầu câu
@@ -232,6 +242,34 @@ static class HookTests
         Cad("l\n[@[ddd", "l\nddd");                              // quay lại giữa lệnh LINE
         Cad("mt\n[@][ddd", "mt\nddd");                           // MTEXT xong lúc đi vắng, sau đó bấm nút lệnh khác
         Cad("mt\n[]@[ddd", "mt\nddd");
+        // Việt/Anh theo phần mềm: phần mềm không có trong danh sách dùng chế độ người dùng tự chọn,
+        // không mang theo chế độ của phần mềm trước; bấm phím tắt không tự thêm phần mềm vào danh sách
+        Settings.SetAppsText("cmd = English\nacad = CAD\nzalo = Việt\nlol = Game");
+        Settings.PerApp = true; Settings.Enabled = true; Settings.UserVi = true;
+        var p = new Typer();
+        Check("vào cmd thì gõ tiếng Anh", () => { p.EnterApp("cmd"); return !Settings.Enabled; });
+        Check("từ cmd sang Word thì về tiếng Việt", () => { p.EnterApp("winword"); return Settings.Enabled; });
+        Check("AutoCAD rảnh thì tiếng Anh", () => { p.EnterApp("acad"); p.CadState(true); p.CadState(false); return !Settings.Enabled; });
+        Check("từ AutoCAD sang Excel thì về tiếng Việt", () => { p.EnterApp("excel"); return Settings.Enabled; });
+        Check("rời game lúc đang tiếng Anh, sang Zalo vẫn tiếng Việt", () => { p.EnterApp("lol"); bool en = !Settings.Enabled; p.EnterApp("winword"); return en && Settings.Enabled; });
+        Check("tự đổi sang tiếng Anh ở Excel thì đó là chế độ chung", () => { p.EnterApp("excel"); p.Toggle(true); p.EnterApp("winword"); return !Settings.Enabled && !Settings.UserVi; });
+        Check("phím tắt không thêm Excel vào danh sách", () => Settings.AppModeName("excel") == "" && Settings.AppModeName("winword") == "");
+        Check("phần mềm trong danh sách vẫn đổi theo danh sách", () => { p.EnterApp("zalo"); return Settings.Enabled; });
+        Check("đổi tạm trong Zalo không đổi chế độ chung", () => { p.Toggle(true); bool en = !Settings.Enabled; p.EnterApp("winword"); return en && !Settings.Enabled && Settings.AppModeName("zalo") == "Việt"; });
+        Check("tắt Việt/Anh theo phần mềm thì không tự đổi", () => { Settings.PerApp = false; Settings.Enabled = true; p.EnterApp("cmd"); bool ok = Settings.Enabled; Settings.PerApp = true; return ok; });
+        // Ctrl+Shift: không đổi nhầm
+        Settings.HotkeyAltZ = false; Settings.Enabled = true; Settings.UserVi = true;
+        var q = new Typer();
+        q.EnterApp("winword");
+        Check("Ctrl+Shift đổi Việt/Anh", () => { ctrl = true; q.TestKeyDown(0xA2); shift = true; q.TestKeyDown(0xA0); q.TestKeyUp(0xA0); shift = false; q.TestKeyUp(0xA2); ctrl = false; return !Settings.Enabled; });
+        Check("giữ Ctrl+Shift bấm chuột thì không đổi", () => { ctrl = true; q.TestKeyDown(0xA2); shift = true; q.TestKeyDown(0xA0); q.TestMouseDown(); q.TestKeyUp(0xA0); shift = false; q.TestKeyUp(0xA2); ctrl = false; return !Settings.Enabled; });
+        Check("Ctrl bị kẹt sau Ctrl+Alt+Del: bấm Shift một mình không đổi", () =>
+        {
+            ctrl = true; q.TestKeyDown(0xA2); ctrl = false;   // không thấy lúc nhả Ctrl
+            shift = true; q.TestKeyDown(0xA0); q.TestKeyUp(0xA0); shift = false;
+            return !Settings.Enabled;
+        });
+        Check("Ctrl+Shift+mũi tên (chọn chữ) không đổi", () => { ctrl = true; q.TestKeyDown(0xA2); shift = true; q.TestKeyDown(0xA0); q.TestKeyDown(0x27); q.TestKeyUp(0xA0); shift = false; q.TestKeyUp(0xA2); ctrl = false; return !Settings.Enabled; });
         Console.WriteLine("Giả lập phím: đạt " + pass + "/" + (pass + fail));
         return fail == 0 ? 0 : 1;
     }
