@@ -1,14 +1,18 @@
-# Biên dịch và chạy kiểm thử trên Windows mỗi lần đẩy mã lên GitHub.
-# Khi đẩy thẻ v* (ví dụ v1.6.4) và đã có bản phát hành nháp cùng tên:
-# gắn HaKey.exe vừa dựng vào bản đó rồi công bố, để các máy tự cập nhật.
+# Biên dịch và chạy kiểm thử trên Windows mỗi lần đẩy mã hoặc mở PR.
+# Tự phát hành: mỗi lần nhánh main có mã mới mà số phiên bản trong src/Installer.cs cao hơn bản phát hành
+# mới nhất, GitHub tự tạo bản phát hành v<phiên bản> kèm HaKey.exe, nội dung lấy từ lời nhắn của lần gộp.
+# Không tăng số phiên bản thì không phát hành.
+# Bản phát hành tạo tay trên trang GitHub (thẻ có hoặc không có chữ v) mà chưa có file thì cũng được gắn file.
 name: Build
 
 on:
   push:
+    branches: ['**']
+    tags: ['v*', '[0-9]*']
   pull_request:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -22,11 +26,50 @@ jobs:
         with:
           name: HaKey
           path: HaKey.exe
-      - name: Gắn HaKey.exe vào bản phát hành
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
+
+  release:
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: HaKey
+          path: out
+      - name: Phát hành
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "$GITHUB_REF_NAME" HaKey.exe --clobber --repo "$GITHUB_REPOSITORY"
-          gh release edit "$GITHUB_REF_NAME" --draft=false --latest --repo "$GITHUB_REPOSITORY"
+          set -e
+          # Bản phát hành chưa có HaKey.exe thì gắn file vào, có rồi thì thôi.
+          attach() {
+            if gh release view "$1" --json assets --jq '.assets[].name' | grep -qx 'HaKey.exe'; then
+              echo "Bản $1 đã có file, bỏ qua."
+            else
+              gh release upload "$1" out/HaKey.exe --clobber
+              echo "Đã gắn file vào bản $1."
+            fi
+          }
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            TAG="$GITHUB_REF_NAME"
+            if gh release view "$TAG" > /dev/null 2>&1; then attach "$TAG"
+            else gh release create "$TAG" out/HaKey.exe --title "HaKey ${TAG#v}" --notes-from-tag --verify-tag
+            fi
+            exit 0
+          fi
+          # Đẩy lên main: đọc số phiên bản trong src/Installer.cs.
+          VER=$(grep -oP 'const string Version = "\K[0-9.]+' src/Installer.cs)
+          for t in "v$VER" "$VER"; do
+            if gh release view "$t" > /dev/null 2>&1; then attach "$t"; exit 0; fi
+          done
+          LATEST=$(gh release view --json tagName --jq .tagName 2>/dev/null | sed 's/^v//' || true)
+          if [ "$LATEST" = "$VER" ] || { [ -n "$LATEST" ] && [ "$(printf '%s\n%s\n' "$LATEST" "$VER" | sort -V | tail -1)" != "$VER" ]; }; then
+            echo "Phiên bản $VER không cao hơn bản mới nhất $LATEST, không phát hành."
+            exit 0
+          fi
+          git log -1 --format=%B | grep -v '^Co-Authored-By:' > notes.txt
+          gh release create "v$VER" out/HaKey.exe --target "$GITHUB_SHA" --title "HaKey $VER" --notes-file notes.txt
+          echo "Đã phát hành v$VER."
