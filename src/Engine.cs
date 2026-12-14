@@ -230,6 +230,8 @@ namespace HaKey
             if (vow.Length == 0 || !InitialSet.Contains(cons)) return false;
             if (!OkInitialBeforeVowel(cons, vow)) return false;
             if (fin.Length == 0) return OpenSet.Contains(vow);
+            // Ngoại lệ: quyét, quyẹt (qu + y + e không mũ + t), cách viết người dùng vẫn gõ, như UniKey cho quýt, quỳnh
+            if (cons == "qu" && vow == "ye" && fin == "t") return tone == 1 || tone == 5;
             if (!FinalSet.Contains(fin) || !ClosedSet.Contains(vow)) return false;
             if (!OkVowelFinal(cons, vow, fin, true)) return false;
             if (fin == "c" || fin == "ch" || fin == "p" || fin == "t") return tone == 1 || tone == 5;

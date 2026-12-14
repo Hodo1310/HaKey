@@ -140,6 +140,10 @@ static class HookTests
 
         Eq("ngayf mai cos meeting ddaays ", "ngày mai có meeting đấy ");
         Eq("Vieejt Nam.", "Việt Nam.");
+        Eq("quyets quyeets quyeenf quyeenr ", "quyét quyết quyền quyển ");
+        Eq("quyets ", "quyét ", InputMethod.Telex, Charset.TCVN3);
+        Eq("quyets ", "quyét ", InputMethod.Telex, Charset.VNIWin);
+        Eq("quyet1 quye6t1 quye6n2 ", "quyét quyết quyền ", InputMethod.VNI);
         // Xoá lùi như iPhone: bỏ phím vừa gõ
         Eq("DDangw<", "Đang");
         Eq("DDangw< ", "Đang ");

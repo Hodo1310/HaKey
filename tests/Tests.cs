@@ -156,6 +156,11 @@ static class Tests
 
         // Đối chiếu quy tắc UniKey: vần + âm cuối, phụ âm đầu k/c, g/gh, ng/ngh
         Eq("quyts quynhf gieengs khuyeens", "quýt quỳnh giếng khuyến");
+        // quyét, quyẹt (qu + y + e không mũ + t) gõ được như quýt, quỳnh; có ee thì vẫn là quyết
+        Eq("quyets quyest Quyets QUYETS quyetj", "quyét quyét Quyét QUYÉT quyẹt");
+        Eq("quyeets quyeenf quyeenr khuyeets quynhf quyts", "quyết quyền quyển khuyết quỳnh quýt");
+        Eq("quyets nhaf", "quyét nhà");
+        Eq("quyet1 quye1t quyet5 quye6t1 quye6n2 quye6n3 khuye6t1", "quyét quyét quyẹt quyết quyền quyển khuyết", InputMethod.VNI);
         Eq("ker kiaf kieems ghees nghix gaf ngur cas", "kẻ kìa kiếm ghế nghĩ gà ngủ cá");
         Eq("xooong sooocs huychj tuyps nhoenr khuees hoawngx", "xoong soóc huỵch tuýp nhoẻn khuế hoẵng");
         Eq("rings sings cents", "rings sings cents");
