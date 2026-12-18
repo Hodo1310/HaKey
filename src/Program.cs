@@ -9,8 +9,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("HaKey")]
 [assembly: AssemblyProduct("HaKey")]
 [assembly: AssemblyDescription("Bộ gõ tiếng Việt tự nhận tiếng Anh")]
-[assembly: AssemblyVersion("1.6.6.0")]
-[assembly: AssemblyFileVersion("1.6.6.0")]
+[assembly: AssemblyVersion("1.6.7.0")]
+[assembly: AssemblyFileVersion("1.6.7.0")]
 
 namespace HaKey
 {
