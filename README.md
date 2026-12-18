@@ -122,7 +122,7 @@ Chạy `build.cmd`. Script dùng trình biên dịch C# có sẵn trong Windows 
 | `src\MainForm.cs`, `src\Controls.cs` | Giao diện |
 | `src\Installer.cs` | Cài, gỡ, lối tắt, tự khởi động |
 | `tests\` | Kiểm thử lõi và giả lập bàn phím |
-| `tools\MakeIcon.cs` | Vẽ biểu tượng chương trình |
+| `src\app.ico`, `src\app.svg` | Biểu tượng chương trình và bản vẽ gốc |
 | `docs\` | Ảnh chụp giao diện cho trang này |
 
 ## Giấy phép

@@ -1,5 +1,5 @@
 // Vẽ biểu tượng HaKey (chữ V, chữ E) bằng nét hình học khớp điểm ảnh, không dùng phông chữ, để sắc nét ở mọi cỡ.
-// Dùng chung cho biểu tượng khay (Controls.cs) và file app.ico (tools\MakeIcon.cs).
+// Dùng cho biểu tượng khay (Controls.cs). Biểu tượng file exe là src\app.ico.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;

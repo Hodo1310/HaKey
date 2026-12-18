@@ -7,15 +7,14 @@ set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
 if not exist "%CSC%" set CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe
 if not exist build mkdir build
 
-"%CSC%" /nologo /codepage:65001 /out:build\MakeIcon.exe /r:System.Drawing.dll tools\MakeIcon.cs src\Glyph.cs || goto :err
-build\MakeIcon.exe build\app.ico || goto :err
+rem App icon is the fixed file src\app.ico (drawn from src\app.svg).
 
 "%CSC%" /nologo /codepage:65001 /out:build\Tests.exe tests\Tests.cs src\Engine.cs src\Lang.cs src\Charset.cs src\TextCase.cs || goto :err
 build\Tests.exe || goto :err
 "%CSC%" /nologo /codepage:65001 /out:build\HookTests.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll tests\HookTests.cs src\Engine.cs src\Lang.cs src\Charset.cs src\Settings.cs src\Input.cs src\TextCase.cs src\Installer.cs || goto :err
 build\HookTests.exe || goto :err
 
-"%CSC%" /nologo /codepage:65001 /target:winexe /optimize+ /platform:anycpu /win32icon:build\app.ico /out:HaKey.exe /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll src\*.cs || goto :err
+"%CSC%" /nologo /codepage:65001 /target:winexe /optimize+ /platform:anycpu /win32icon:src\app.ico /out:HaKey.exe /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll src\*.cs || goto :err
 
 echo.
 echo OK: %~dp0HaKey.exe
