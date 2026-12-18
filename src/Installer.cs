@@ -15,7 +15,7 @@ namespace HaKey
     public static class Installer
     {
         public const string AppName = "HaKey";
-        public const string Version = "1.6.7";
+        public const string Version = "1.6.8";
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\HaKey";
 
@@ -82,7 +82,22 @@ namespace HaKey
             }
             SetStartup(Settings.Startup);
             RemoveOldVersion();
+            RefreshIcons(InstalledExe);
             return InstalledExe;
+        }
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        static extern void SHChangeNotify(int eventId, uint flags, string item1, IntPtr item2);
+
+        /// Báo Windows vẽ lại biểu tượng của exe vừa cài, để lối tắt (kể cả lối tắt người dùng tự tạo) đổi theo biểu tượng mới.
+        static void RefreshIcons(string exe)
+        {
+            try
+            {
+                SHChangeNotify(0x00002000, 0x0005 | 0x1000, exe, IntPtr.Zero);     // SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH
+                SHChangeNotify(0x08000000, 0x0000 | 0x1000, null, IntPtr.Zero);    // SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSH
+            }
+            catch { }
         }
 
         // ---------- Các bản cũ cùng bộ gõ, mang tên trước đây ----------
