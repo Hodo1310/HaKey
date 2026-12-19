@@ -15,7 +15,7 @@ namespace HaKey
 
     public static class Updater
     {
-        public const string Repo = "Hodo1310/HaKey";
+        public const string Repo = "Huu-Ha/HaKey";
         public static string ReleasesPage { get { return "https://github.com/" + Repo + "/releases/latest"; } }
 
         static WebClient Client()

@@ -9,8 +9,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("HaKey")]
 [assembly: AssemblyProduct("HaKey")]
 [assembly: AssemblyDescription("Bộ gõ tiếng Việt tự nhận tiếng Anh")]
-[assembly: AssemblyVersion("1.6.8.0")]
-[assembly: AssemblyFileVersion("1.6.8.0")]
+[assembly: AssemblyVersion("1.6.9.0")]
+[assembly: AssemblyFileVersion("1.6.9.0")]
 
 namespace HaKey
 {
@@ -66,6 +66,26 @@ namespace HaKey
                 mutex.ReleaseMutex();
                 try { Process.Start(exe, "--tray"); } catch { }
                 return;
+            }
+
+            if (!uninstall && !tray && !Installer.IsRunningInstalled)
+            {
+                // Bấm đúp file tải về: tự cài vào máy (lối tắt Start và Desktop, tự mở khi bật máy) rồi chạy bản đã cài.
+                string exe = null;
+                try { exe = Installer.Install(); }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Không cài được: " + ex.Message + "\n\nBộ gõ vẫn chạy thử được, bấm Cài đặt trong cửa sổ để thử lại.",
+                        Installer.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                if (exe != null)
+                {
+                    mutex.ReleaseMutex();
+                    try { Process.Start(exe); } catch { }
+                    MessageBox.Show("Đã cài " + Installer.AppName + ". Lối tắt có ở màn hình và menu Start, bộ gõ tự mở khi bật máy.\n\n" +
+                        "File vừa tải về không cần nữa, bạn xoá được.", Installer.AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
             }
 
             if (uninstall)
