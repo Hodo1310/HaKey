@@ -2,7 +2,7 @@
 
 Bộ gõ tiếng Việt cho Windows. Gõ lẫn tiếng Anh trong câu tiếng Việt mà không phải tắt bộ gõ: gõ "meeting" vẫn ra meeting, gõ "tieengs" ra tiếng.
 
-**[Tải HaKey.exe bản mới nhất](https://github.com/Hodo1310/HaKey/releases/latest/download/HaKey.exe)**, mở lên rồi bấm Cài đặt. Miễn phí, không quảng cáo, không cần quyền Admin.
+**[Tải HaKey.exe bản mới nhất](https://github.com/Hodo1310/HaKey/releases/latest/download/HaKey.exe)**, bấm đúp là tự cài. Miễn phí, không quảng cáo, không cần quyền Admin.
 
 | Bộ gõ | Anh ↔ Việt | Gõ tắt | Cài đặt |
 |---|---|---|---|
@@ -83,9 +83,9 @@ Máy đã cài bản cũ thì dòng `acad` trong danh sách phần mềm vẫn l
 
 ## Cài đặt
 
-Tải `HaKey.exe` ở mục [Releases](https://github.com/Hodo1310/HaKey/releases/latest), mở lên rồi bấm Cài đặt. Windows 10 và 11 đã có sẵn .NET Framework 4.8 nên không phải cài thêm gì.
+Tải `HaKey.exe` ở mục [Releases](https://github.com/Hodo1310/HaKey/releases/latest), bấm đúp là tự cài rồi chạy, file tải về xoá được. Windows 10 và 11 đã có sẵn .NET Framework 4.8 nên không phải cài thêm gì.
 
-HaKey được chép vào `%LOCALAPPDATA%\Programs\HaKey`, tự chạy khi bật máy và có mục gỡ trong Settings > Apps. Cấu hình lưu ở `%APPDATA%\HaKey`.
+HaKey được chép vào `%LOCALAPPDATA%\Programs\HaKey`, có lối tắt ở màn hình và menu Start (cập nhật cũng tự tạo lại), tự chạy khi bật máy và có mục gỡ trong Settings > Apps. Cấu hình lưu ở `%APPDATA%\HaKey`.
 
 Cài không hỏi gì, dùng cho script cài nhiều máy:
 
